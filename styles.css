@@ -744,6 +744,7 @@ body.export-mode .toolbar,
 body.export-mode .sub-toolbar,
 body.export-mode .link-mode-banner,
 body.export-mode .photo-hover-card,
+body.export-mode .dept-hover-card,
 body.export-mode .toast,
 body.export-mode .dept-add-btn,
 body.export-mode .contact-trigger-btn {
@@ -1092,8 +1093,8 @@ body.link-mode-active .dept-header:hover {
 
 /* ===================== DEPARTMENT HEADER ===================== */
 .dept-header {
-  min-height: 48px;
-  padding: 7px 6px;
+  min-height: 56px;
+  padding: 6px 6px;
   border-radius: 12px;
   background: linear-gradient(180deg, #9d7123 0%, #6d4b13 100%);
   border: 1.5px solid #ecc468;
@@ -1101,16 +1102,81 @@ body.link-mode-active .dept-header:hover {
     0 4px 14px rgba(0, 0, 0, 0.35),
     inset 0 1px 0 rgba(255, 240, 190, 0.4);
   color: #fff9e6;
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.2;
   text-align: center;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   cursor: pointer;
   transition: transform 0.15s ease, filter 0.15s ease;
   word-break: keep-all;
+}
+
+.dept-name-th {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff9e6;
+}
+
+.dept-name-en {
+  font-size: 10px;
+  font-weight: 400;
+  color: #fde68a;
+  letter-spacing: 0.2px;
+  opacity: 0.92;
+}
+
+/* Floating Hover Department Detail Card */
+.dept-hover-card {
+  position: fixed;
+  z-index: 265;
+  pointer-events: none;
+  width: 300px;
+  background: rgba(7, 22, 46, 0.97);
+  border: 1.5px solid #ecc468;
+  border-radius: 16px;
+  padding: 13px 15px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72), 0 0 20px rgba(236, 196, 104, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: hoverPop 0.14s ease-out;
+}
+
+.dept-hover-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-bottom: 1px solid rgba(236, 196, 104, 0.25);
+  padding-bottom: 7px;
+}
+
+.dept-hover-head strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff7d6;
+}
+
+.dept-hover-head span {
+  font-size: 12px;
+  font-weight: 500;
+  color: #facc15;
+}
+
+.dept-hover-desc {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+}
+
+.dept-hover-stats {
+  font-size: 11.5px;
+  color: #93c5fd;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
 }
 
 .dept-header:hover {
@@ -1952,8 +2018,8 @@ body.link-mode-active .dept-header:hover {
   color: #cbd5e1;
 }
 
-.form-group input {
-  height: 40px;
+.form-group input,
+.form-group textarea {
   padding: 0 14px;
   border-radius: 11px;
   border: 1px solid rgba(148, 163, 184, 0.28);
@@ -1965,7 +2031,19 @@ body.link-mode-active .dept-header:hover {
   transition: border-color 0.15s ease;
 }
 
-.form-group input:focus {
+.form-group input {
+  height: 40px;
+}
+
+.form-group textarea {
+  padding: 10px 14px;
+  resize: vertical;
+  min-height: 76px;
+  line-height: 1.45;
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
   border-color: #60a5fa;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
 }

@@ -208,6 +208,16 @@
     </div>
   </div>
 
+  <!-- Floating Hover Department Detail Card -->
+  <div id="dept-hover-card" class="dept-hover-card hidden" aria-hidden="true">
+    <div class="dept-hover-head">
+      <strong id="dept-hover-name"></strong>
+      <span id="dept-hover-name-en"></span>
+    </div>
+    <p id="dept-hover-desc" class="dept-hover-desc"></p>
+    <div id="dept-hover-stats" class="dept-hover-stats"></div>
+  </div>
+
   <!-- Main Viewport -->
   <main id="viewport" class="viewport">
     <div id="zoom-wrapper" class="zoom-wrapper">
@@ -493,8 +503,16 @@
       </div>
       <form id="dept-form" class="modal-body">
         <div class="form-group">
-          <label for="input-dept-name">ชื่อฝ่าย</label>
+          <label for="input-dept-name">ชื่อฝ่าย (ภาษาไทย)</label>
           <input id="input-dept-name" type="text" required placeholder="เช่น ฝ่ายเทคโนโลยี" />
+        </div>
+        <div class="form-group">
+          <label for="input-dept-name-en">ชื่อฝ่าย (ภาษาอังกฤษ)</label>
+          <input id="input-dept-name-en" type="text" placeholder="เช่น Technology, Public Relations" />
+        </div>
+        <div class="form-group">
+          <label for="input-dept-desc">รายละเอียด / หน้าที่ความรับผิดชอบของฝ่าย</label>
+          <textarea id="input-dept-desc" rows="3" placeholder="อธิบายบทบาทหน้าที่ของฝ่ายนี้ (จะแสดงเมื่อเอาเมาส์ไปวางที่ชื่อฝ่าย)"></textarea>
         </div>
         <div class="form-group" id="dept-parents-group">
           <label>เส้นเชื่อมโครงสร้างจากผู้บริหาร (เลือกได้มากกว่า 1 คน หรือไม่เลือกเลย)</label>

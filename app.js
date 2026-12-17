@@ -96,6 +96,17 @@
   const photoHoverName = document.getElementById('photo-hover-name');
   const photoHoverSub = document.getElementById('photo-hover-sub');
 
+  // Hover department detail refs
+  const deptHoverCard = document.getElementById('dept-hover-card');
+  const deptHoverName = document.getElementById('dept-hover-name');
+  const deptHoverNameEn = document.getElementById('dept-hover-name-en');
+  const deptHoverDesc = document.getElementById('dept-hover-desc');
+  const deptHoverStats = document.getElementById('dept-hover-stats');
+
+  // Dept modal extra inputs
+  const inputDeptNameEn = document.getElementById('input-dept-name-en');
+  const inputDeptDesc = document.getElementById('input-dept-desc');
+
   // Crop modal refs
   const cropModal = document.getElementById('crop-modal');
   const cropStage = document.getElementById('crop-stage');
@@ -192,11 +203,21 @@
     if (!data.background || typeof data.background !== 'object') {
       data.background = { value: 'default', image: '' };
     }
+    const defaultDepts = (window.DEFAULT_CHART_DATA && window.DEFAULT_CHART_DATA.departments) || [];
+    const defaultDeptById = new Map(defaultDepts.map((d) => [d.id, d]));
+
     const execs = data.executives || [];
     const defaultParentId = execs.length > 0 ? execs[Math.floor(execs.length / 2)].id : null;
     (data.departments || []).forEach((dept) => {
       if (!Array.isArray(dept.parentExecIds)) {
         dept.parentExecIds = defaultParentId ? [defaultParentId] : [];
+      }
+      const fallback = defaultDeptById.get(dept.id);
+      if (dept.nameEn === undefined) {
+        dept.nameEn = fallback ? fallback.nameEn : '';
+      }
+      if (dept.description === undefined) {
+        dept.description = fallback ? fallback.description : '';
       }
     });
     return data;
@@ -290,6 +311,54 @@
 
   function hideHoverPhoto() {
     if (photoHoverCard) photoHoverCard.classList.add('hidden');
+  }
+
+  // ===================== HOVER DEPARTMENT DETAIL =====================
+  function showDeptHover(dept, clientX, clientY) {
+    if (isExportMode || !deptHoverCard || !dept) return;
+    deptHoverName.textContent = dept.name || '';
+    if (dept.nameEn && dept.nameEn.trim()) {
+      deptHoverNameEn.textContent = dept.nameEn.trim();
+      deptHoverNameEn.classList.remove('hidden');
+    } else {
+      deptHoverNameEn.classList.add('hidden');
+    }
+    deptHoverDesc.textContent = (dept.description && dept.description.trim())
+      ? dept.description.trim()
+      : 'ยังไม่ได้ระบุรายละเอียดฝ่าย (คลิกที่ชื่อฝ่ายเพื่อเพิ่มรายละเอียด)';
+
+    const members = dept.members || [];
+    const cCount = members.filter((m) => m.status === 'confirmed').length;
+    const iCount = members.filter((m) => m.status === 'inviting').length;
+    const dCount = members.filter((m) => m.status === 'deciding').length;
+    const vCount = members.filter((m) => m.status === 'vacant').length;
+    const parts = [`ตำแหน่งทั้งหมด ${members.length}`];
+    if (cCount) parts.push(`ยืนยัน ${cCount}`);
+    if (iCount) parts.push(`ทาบทาม ${iCount}`);
+    if (dCount) parts.push(`ตัดสินใจ ${dCount}`);
+    if (vCount) parts.push(`ว่าง ${vCount}`);
+    deptHoverStats.textContent = parts.join(' • ');
+
+    deptHoverCard.classList.remove('hidden');
+    positionDeptHover(clientX, clientY);
+  }
+
+  function positionDeptHover(clientX, clientY) {
+    if (!deptHoverCard || deptHoverCard.classList.contains('hidden')) return;
+    const pad = 14;
+    const cardW = 304;
+    const cardH = deptHoverCard.offsetHeight || 160;
+    let left = clientX - cardW / 2;
+    let top = clientY - cardH - 22;
+    if (left < pad) left = pad;
+    if (left + cardW + pad > window.innerWidth) left = window.innerWidth - cardW - pad;
+    if (top < 66) top = clientY + 24;
+    deptHoverCard.style.left = `${Math.round(left)}px`;
+    deptHoverCard.style.top = `${Math.round(top)}px`;
+  }
+
+  function hideDeptHover() {
+    if (deptHoverCard) deptHoverCard.classList.add('hidden');
   }
 
   // ===================== INTERACTIVE PHOTO CROPPER =====================
@@ -739,13 +808,23 @@
       header.className = 'dept-header';
       header.dataset.deptIdx = String(deptIdx);
       header.dataset.deptId = dept.id;
-      header.textContent = dept.name;
+
+      const thSpan = document.createElement('span');
+      thSpan.className = 'dept-name-th';
+      thSpan.textContent = dept.name || '';
+      header.appendChild(thSpan);
+
+      if (dept.nameEn && dept.nameEn.trim()) {
+        const enSpan = document.createElement('span');
+        enSpan.className = 'dept-name-en';
+        enSpan.textContent = dept.nameEn.trim();
+        header.appendChild(enSpan);
+      }
+
       if (!isExportMode) {
-        header.title = isLinkMode
-          ? 'คลิกเพื่อเพิ่มหรือลบเส้นโครงสร้างจากผู้บริหารที่เลือก'
-          : 'คลิกเพื่อแก้ไขชื่อฝ่าย เส้นเชื่อมจากผู้บริหาร เพิ่มตำแหน่ง หรือสลับลำดับ';
         header.addEventListener('click', () => {
           if (didDragPan) return;
+          hideDeptHover();
           if (isLinkMode && linkSourceId) {
             handleLinkDeptClick(deptIdx);
           } else if (!isLinkMode) {
@@ -754,6 +833,13 @@
             showToast('กรุณาคลิกเลือกการ์ดผู้บริหารต้นทางก่อน แล้วค่อยคลิกกล่องฝ่าย');
           }
         });
+        header.addEventListener('mouseenter', (e) => {
+          if (!isPanning) showDeptHover(dept, e.clientX, e.clientY);
+        });
+        header.addEventListener('mousemove', (e) => {
+          if (!isPanning) positionDeptHover(e.clientX, e.clientY);
+        });
+        header.addEventListener('mouseleave', hideDeptHover);
       }
       col.appendChild(header);
 
@@ -1412,13 +1498,17 @@
     if (deptIdx === null) {
       deptModalTitle.textContent = 'เพิ่มฝ่ายใหม่';
       inputDeptName.value = '';
+      if (inputDeptNameEn) inputDeptNameEn.value = '';
+      if (inputDeptDesc) inputDeptDesc.value = '';
       renderDeptParentsChecklist(defaultCenterId ? [defaultCenterId] : []);
       deptExistingActions.classList.add('hidden');
       btnDeleteDept.classList.add('hidden');
     } else {
       const dept = chartData.departments[deptIdx];
       deptModalTitle.textContent = 'จัดการฝ่าย';
-      inputDeptName.value = dept.name;
+      inputDeptName.value = dept.name || '';
+      if (inputDeptNameEn) inputDeptNameEn.value = dept.nameEn || '';
+      if (inputDeptDesc) inputDeptDesc.value = dept.description || '';
       renderDeptParentsChecklist(dept.parentExecIds || []);
       deptExistingActions.classList.remove('hidden');
       btnDeleteDept.classList.remove('hidden');
@@ -1514,6 +1604,7 @@
       panOriginY = panY;
       viewport.classList.add('is-panning');
       hideHoverPhoto();
+      hideDeptHover();
     });
 
     window.addEventListener('mousemove', (e) => {
@@ -2192,6 +2283,8 @@
       e.preventDefault();
       const name = inputDeptName.value.trim();
       if (!name) return;
+      const nameEn = inputDeptNameEn ? inputDeptNameEn.value.trim() : '';
+      const description = inputDeptDesc ? inputDeptDesc.value.trim() : '';
 
       const selectedParentIds = Array.from(deptParentsList.querySelectorAll('input[type="checkbox"]:checked'))
         .map((cb) => cb.value);
@@ -2200,6 +2293,8 @@
         chartData.departments.push({
           id: uid('dept'),
           name,
+          nameEn,
+          description,
           parentExecIds: selectedParentIds,
           members: [
             { id: uid('mem'), position: 'ประธานฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' },
@@ -2208,6 +2303,8 @@
         });
       } else {
         chartData.departments[editingDeptIdx].name = name;
+        chartData.departments[editingDeptIdx].nameEn = nameEn;
+        chartData.departments[editingDeptIdx].description = description;
         chartData.departments[editingDeptIdx].parentExecIds = selectedParentIds;
       }
 
