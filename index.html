@@ -57,8 +57,72 @@
     <div class="toolbar-right">
       <div class="zoom-controls">
         <button id="btn-zoom-out" class="icon-btn" title="ซูมออก">−</button>
-        <button id="btn-zoom-fit" class="zoom-label" title="ปรับขนาดให้พอดีหน้าจอ">พอดีจอ</button>
+        <span id="zoom-percent" class="zoom-percent">100%</span>
         <button id="btn-zoom-in" class="icon-btn" title="ซูมเข้า">+</button>
+        <button id="btn-zoom-fit" class="zoom-label recenter-btn" title="จัดกึ่งกลางและพอดีหน้าจอ (Recenter)">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
+          </svg>
+          <span>Recenter</span>
+        </button>
+      </div>
+      <div class="dropdown-wrap">
+        <button id="btn-bg-picker" class="tool-btn" title="เปลี่ยนสีหรือพื้นหลังแผนผัง">
+          <span id="bg-swatch-dot" class="bg-swatch-dot"></span>
+          <span>พื้นหลัง</span>
+        </button>
+        <div id="bg-menu" class="dropdown-menu bg-menu hidden">
+          <div class="bg-menu-title">เลือกพื้นหลังแผนผัง</div>
+          <div class="bg-preset-grid" id="bg-preset-grid">
+            <button type="button" class="bg-preset-btn active" data-bg="default" title="ค่าเริ่มต้น (น้ำเงินเข้ม)">
+              <span class="bg-chip" style="background:linear-gradient(135deg,#041328,#0b2a55)"></span>
+              <span>ค่าเริ่มต้น</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#ffffff" title="สีขาว">
+              <span class="bg-chip light" style="background:#ffffff"></span>
+              <span>สีขาว</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#050507" title="สีดำ">
+              <span class="bg-chip" style="background:#050507"></span>
+              <span>สีดำ</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#150a2c" title="ม่วงเข้ม">
+              <span class="bg-chip" style="background:linear-gradient(135deg,#150a2c,#2e1065)"></span>
+              <span>ม่วงเข้ม</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#041f1a" title="เขียวเข้ม">
+              <span class="bg-chip" style="background:linear-gradient(135deg,#041f1a,#064e3b)"></span>
+              <span>เขียวเข้ม</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#240812" title="แดงไวน์">
+              <span class="bg-chip" style="background:linear-gradient(135deg,#240812,#4c0519)"></span>
+              <span>แดงไวน์</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#1e293b" title="เทาเข้ม">
+              <span class="bg-chip" style="background:#1e293b"></span>
+              <span>เทาเข้ม</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#f1f5f9" title="เทาอ่อน">
+              <span class="bg-chip light" style="background:#f1f5f9"></span>
+              <span>เทาอ่อน</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#e0f2fe" title="ฟ้าอ่อน">
+              <span class="bg-chip light" style="background:#e0f2fe"></span>
+              <span>ฟ้าอ่อน</span>
+            </button>
+          </div>
+          <div class="dropdown-divider"></div>
+          <label class="bg-custom-row">
+            <span>เลือกสีเอง:</span>
+            <input id="input-bg-color" type="color" value="#041328" />
+          </label>
+          <div class="bg-image-row">
+            <input id="input-bg-image" type="file" accept="image/*" class="hidden" />
+            <button type="button" id="btn-pick-bg-image" class="btn-secondary btn-sm full">อัปโหลดรูปพื้นหลัง</button>
+            <button type="button" id="btn-clear-bg-image" class="btn-ghost btn-sm hidden">ลบรูป</button>
+          </div>
+        </div>
       </div>
       <button id="btn-add-dept" class="tool-btn" title="เพิ่มฝ่ายใหม่">+ เพิ่มฝ่าย</button>
       <button id="btn-export-png" class="tool-btn primary" title="บันทึกแผนผังเป็นไฟล์รูปภาพ PNG ความละเอียดสูง">
@@ -131,8 +195,17 @@
   <!-- Floating Link Mode Helper Banner -->
   <div id="link-mode-banner" class="link-mode-banner hidden">
     <span class="pulse-dot"></span>
-    <span id="link-mode-text">โหมดจัดการเส้นความสัมพันธ์: คลิกการ์ดต้นทาง → คลิกการ์ดปลายทางเพื่อเชื่อมเส้น (หรือคลิกที่เส้นที่มีอยู่เพื่อลบ)</span>
+    <span id="link-mode-text">โหมดเพิ่ม/ลดเส้นโครงสร้าง: คลิกการ์ดผู้บริหาร → คลิกกล่องฝ่าย (สีทอง) เพื่อเพิ่ม/ลดเส้นเชื่อม หรือคลิกที่เส้นที่มีอยู่เพื่อลบ</span>
     <button id="btn-exit-link-mode" class="banner-exit-btn">เสร็จสิ้น (Esc)</button>
+  </div>
+
+  <!-- Floating Hover Photo Preview Card -->
+  <div id="photo-hover-card" class="photo-hover-card hidden" aria-hidden="true">
+    <img id="photo-hover-img" src="" alt="" />
+    <div class="photo-hover-meta">
+      <strong id="photo-hover-name"></strong>
+      <span id="photo-hover-sub"></span>
+    </div>
   </div>
 
   <!-- Main Viewport -->
@@ -423,6 +496,10 @@
           <label for="input-dept-name">ชื่อฝ่าย</label>
           <input id="input-dept-name" type="text" required placeholder="เช่น ฝ่ายเทคโนโลยี" />
         </div>
+        <div class="form-group" id="dept-parents-group">
+          <label>เส้นเชื่อมโครงสร้างจากผู้บริหาร (เลือกได้มากกว่า 1 คน หรือไม่เลือกเลย)</label>
+          <div id="dept-parents-list" class="dept-parents-list"></div>
+        </div>
         <div class="dept-actions-row" id="dept-existing-actions">
           <button type="button" id="btn-dept-add-member" class="btn-secondary full">+ เพิ่มตำแหน่งในฝ่ายนี้</button>
           <div class="move-row">
@@ -548,6 +625,37 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Interactive Circular Photo Cropper Modal -->
+  <div id="crop-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h2>ครอปรูปโปรไฟล์</h2>
+          <p class="modal-sub">ลากรูปเพื่อจัดตำแหน่ง และเลื่อนแถบเพื่อซูมเข้า–ออก</p>
+        </div>
+        <button class="modal-close" id="crop-modal-close" aria-label="ปิด">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="crop-stage" id="crop-stage">
+          <canvas id="crop-canvas" width="280" height="280"></canvas>
+          <div class="crop-circle-guide"></div>
+        </div>
+        <div class="crop-zoom-row">
+          <span>ซูม</span>
+          <input id="crop-zoom-range" type="range" min="1" max="3.5" step="0.02" value="1" />
+          <span id="crop-zoom-val">100%</span>
+        </div>
+        <div class="modal-footer">
+          <div></div>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-cancel-crop" class="btn-ghost">ยกเลิก</button>
+            <button type="button" id="btn-confirm-crop" class="btn-primary">ยืนยันครอปรูป</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -17,7 +17,28 @@
   let showPhotos = true;
   let searchQuery = '';
   let currentZoom = 1;
+  let panX = 0;
+  let panY = 0;
   let isFitMode = true;
+  let isPanning = false;
+  let panStartX = 0;
+  let panStartY = 0;
+  let panOriginX = 0;
+  let panOriginY = 0;
+  let didDragPan = false;
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+
+  // Cropper state
+  let cropImage = null;
+  let cropScale = 1;
+  let cropOffsetX = 0;
+  let cropOffsetY = 0;
+  let cropDragging = false;
+  let cropDragStartX = 0;
+  let cropDragStartY = 0;
+  let cropDragOriginX = 0;
+  let cropDragOriginY = 0;
 
   // Link mode state
   let isLinkMode = false;
@@ -52,8 +73,15 @@
   const searchInput = document.getElementById('search-input');
   const searchClear = document.getElementById('search-clear');
   const zoomFitBtn = document.getElementById('btn-zoom-fit');
+  const zoomPercentEl = document.getElementById('zoom-percent');
   const moreMenuBtn = document.getElementById('btn-more-menu');
   const moreMenu = document.getElementById('more-menu');
+  const btnBgPicker = document.getElementById('btn-bg-picker');
+  const bgMenu = document.getElementById('bg-menu');
+  const bgSwatchDot = document.getElementById('bg-swatch-dot');
+  const inputBgColor = document.getElementById('input-bg-color');
+  const inputBgImage = document.getElementById('input-bg-image');
+  const btnClearBgImage = document.getElementById('btn-clear-bg-image');
   const btnToggleAffView = document.getElementById('btn-toggle-aff-view');
   const btnToggleLinksView = document.getElementById('btn-toggle-links-view');
   const btnTogglePhotoView = document.getElementById('btn-toggle-photo-view');
@@ -61,6 +89,22 @@
   const btnManageLinks = document.getElementById('btn-manage-links');
   const linkModeBanner = document.getElementById('link-mode-banner');
   const linkModeText = document.getElementById('link-mode-text');
+
+  // Hover photo preview refs
+  const photoHoverCard = document.getElementById('photo-hover-card');
+  const photoHoverImg = document.getElementById('photo-hover-img');
+  const photoHoverName = document.getElementById('photo-hover-name');
+  const photoHoverSub = document.getElementById('photo-hover-sub');
+
+  // Crop modal refs
+  const cropModal = document.getElementById('crop-modal');
+  const cropStage = document.getElementById('crop-stage');
+  const cropCanvas = document.getElementById('crop-canvas');
+  const cropZoomRange = document.getElementById('crop-zoom-range');
+  const cropZoomVal = document.getElementById('crop-zoom-val');
+
+  // Dept parents checklist
+  const deptParentsList = document.getElementById('dept-parents-list');
 
   // Photo & Contact inputs inside member modal
   const memberPhotoPreview = document.getElementById('member-photo-preview');
@@ -145,7 +189,172 @@
   function ensureChartMeta(data) {
     if (!Array.isArray(data.customLinks)) data.customLinks = [];
     if (!Array.isArray(data.hiddenStructuralKeys)) data.hiddenStructuralKeys = [];
+    if (!data.background || typeof data.background !== 'object') {
+      data.background = { value: 'default', image: '' };
+    }
+    const execs = data.executives || [];
+    const defaultParentId = execs.length > 0 ? execs[Math.floor(execs.length / 2)].id : null;
+    (data.departments || []).forEach((dept) => {
+      if (!Array.isArray(dept.parentExecIds)) {
+        dept.parentExecIds = defaultParentId ? [defaultParentId] : [];
+      }
+    });
     return data;
+  }
+
+  function isLightColor(hex) {
+    if (!hex || typeof hex !== 'string' || !hex.startsWith('#')) return false;
+    let c = hex.slice(1);
+    if (c.length === 3) c = c.split('').map((ch) => ch + ch).join('');
+    if (c.length !== 6) return false;
+    const r = parseInt(c.slice(0, 2), 16);
+    const g = parseInt(c.slice(2, 4), 16);
+    const b = parseInt(c.slice(4, 6), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.62;
+  }
+
+  function isLightBackground() {
+    const bg = (chartData && chartData.background) || { value: 'default', image: '' };
+    if (bg.image) return false;
+    if (bg.value === 'default') return false;
+    return isLightColor(bg.value);
+  }
+
+  function applyBackground() {
+    if (!chartData) return;
+    ensureChartMeta(chartData);
+    const bg = chartData.background;
+    const isDefault = !bg.image && (!bg.value || bg.value === 'default');
+
+    chartStage.classList.toggle('theme-custom', !isDefault);
+    chartStage.classList.toggle('theme-light', isLightBackground());
+
+    if (bg.image) {
+      chartStage.style.background = `#041226 url("${bg.image}") center/cover no-repeat`;
+    } else if (isDefault) {
+      chartStage.style.background = 'linear-gradient(180deg, #041328 0%, #071d3d 48%, #041226 100%)';
+    } else {
+      chartStage.style.background = bg.value;
+    }
+
+    if (bgSwatchDot) {
+      if (bg.image) {
+        bgSwatchDot.style.background = `url("${bg.image}") center/cover`;
+      } else if (isDefault) {
+        bgSwatchDot.style.background = 'linear-gradient(135deg, #041328, #1d4ed8)';
+      } else {
+        bgSwatchDot.style.background = bg.value;
+      }
+    }
+
+    if (inputBgColor && bg.value && bg.value.startsWith('#')) {
+      inputBgColor.value = bg.value;
+    }
+    if (btnClearBgImage) {
+      btnClearBgImage.classList.toggle('hidden', !bg.image);
+    }
+    document.querySelectorAll('#bg-preset-grid .bg-preset-btn').forEach((btn) => {
+      btn.classList.toggle('active', !bg.image && btn.dataset.bg === (bg.value || 'default'));
+    });
+  }
+
+  // ===================== HOVER PHOTO ZOOM =====================
+  function showHoverPhoto(member, clientX, clientY) {
+    if (isExportMode || !photoHoverCard || !member || !member.photo || member.status === 'vacant') return;
+    photoHoverImg.src = member.photo;
+    photoHoverName.textContent = member.name || member.position || '';
+    const subParts = [member.position || '', formatMeta(member)].filter(Boolean);
+    photoHoverSub.textContent = subParts.join(' • ');
+    photoHoverCard.classList.remove('hidden');
+    positionHoverPhoto(clientX, clientY);
+  }
+
+  function positionHoverPhoto(clientX, clientY) {
+    if (!photoHoverCard || photoHoverCard.classList.contains('hidden')) return;
+    const pad = 16;
+    const cardW = 190;
+    const cardH = 235;
+    let left = clientX + 18;
+    let top = clientY - cardH / 2;
+    if (left + cardW + pad > window.innerWidth) {
+      left = clientX - cardW - 18;
+    }
+    if (top < 64) top = 64;
+    if (top + cardH + pad > window.innerHeight) {
+      top = window.innerHeight - cardH - pad;
+    }
+    photoHoverCard.style.left = `${Math.round(left)}px`;
+    photoHoverCard.style.top = `${Math.round(top)}px`;
+  }
+
+  function hideHoverPhoto() {
+    if (photoHoverCard) photoHoverCard.classList.add('hidden');
+  }
+
+  // ===================== INTERACTIVE PHOTO CROPPER =====================
+  function drawCropCanvas() {
+    if (!cropCanvas || !cropImage) return;
+    const ctx = cropCanvas.getContext('2d');
+    const size = cropCanvas.width;
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = '#020a16';
+    ctx.fillRect(0, 0, size, size);
+
+    const baseScale = Math.max(size / cropImage.width, size / cropImage.height);
+    const drawW = cropImage.width * baseScale * cropScale;
+    const drawH = cropImage.height * baseScale * cropScale;
+    const dx = (size - drawW) / 2 + cropOffsetX;
+    const dy = (size - drawH) / 2 + cropOffsetY;
+    ctx.drawImage(cropImage, dx, dy, drawW, drawH);
+  }
+
+  function openCropModal(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        cropImage = img;
+        cropScale = 1;
+        cropOffsetX = 0;
+        cropOffsetY = 0;
+        cropZoomRange.value = '1';
+        cropZoomVal.textContent = '100%';
+        cropModal.classList.remove('hidden');
+        drawCropCanvas();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function closeCropModal() {
+    cropModal.classList.add('hidden');
+    cropImage = null;
+  }
+
+  function exportCroppedPhoto() {
+    if (!cropImage) return '';
+    const stageSize = cropCanvas.width; // 280
+    const inset = 22; // matches .crop-circle-guide::after inset: 22px
+    const cropBox = stageSize - inset * 2; // 236
+    const outSize = 256;
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = outSize;
+    outCanvas.height = outSize;
+    const ctx = outCanvas.getContext('2d');
+
+    const baseScale = Math.max(stageSize / cropImage.width, stageSize / cropImage.height);
+    const drawW = cropImage.width * baseScale * cropScale;
+    const drawH = cropImage.height * baseScale * cropScale;
+    const dx = (stageSize - drawW) / 2 + cropOffsetX - inset;
+    const dy = (stageSize - drawH) / 2 + cropOffsetY - inset;
+    const ratio = outSize / cropBox;
+
+    ctx.fillStyle = '#041226';
+    ctx.fillRect(0, 0, outSize, outSize);
+    ctx.drawImage(cropImage, dx * ratio, dy * ratio, drawW * ratio, drawH * ratio);
+    return outCanvas.toDataURL('image/jpeg', 0.88);
   }
 
   function hasContactInfo(member) {
@@ -405,12 +614,24 @@
         ? 'คลิกเพื่อเลือกเชื่อมเส้นความสัมพันธ์'
         : 'คลิกเพื่อแก้ไขชื่อ สาขา ชั้นปี ตำแหน่ง สถานะ รูปภาพ และข้อมูลติดต่อ';
       card.addEventListener('click', () => {
+        if (didDragPan) return;
+        hideHoverPhoto();
         if (isLinkMode) {
           handleLinkCardClick(member.id);
         } else {
           onClick();
         }
       });
+
+      if (status !== 'vacant' && member.photo) {
+        card.addEventListener('mouseenter', (e) => {
+          if (!isPanning) showHoverPhoto(member, e.clientX, e.clientY);
+        });
+        card.addEventListener('mousemove', (e) => {
+          if (!isPanning) positionHoverPhoto(e.clientX, e.clientY);
+        });
+        card.addEventListener('mouseleave', hideHoverPhoto);
+      }
     }
 
     return card;
@@ -462,6 +683,7 @@
 
   function renderChart() {
     ensureChartMeta(chartData);
+    applyBackground();
     if (legendAffDivider) legendAffDivider.classList.toggle('hidden', !showAffiliationView);
     if (legendAffGroup) legendAffGroup.classList.toggle('hidden', !showAffiliationView);
 
@@ -516,10 +738,22 @@
       const header = document.createElement('div');
       header.className = 'dept-header';
       header.dataset.deptIdx = String(deptIdx);
+      header.dataset.deptId = dept.id;
       header.textContent = dept.name;
       if (!isExportMode) {
-        header.title = 'คลิกเพื่อแก้ไขชื่อฝ่าย เพิ่มตำแหน่ง หรือสลับลำดับ';
-        header.addEventListener('click', () => openDeptModal(deptIdx));
+        header.title = isLinkMode
+          ? 'คลิกเพื่อเพิ่มหรือลบเส้นโครงสร้างจากผู้บริหารที่เลือก'
+          : 'คลิกเพื่อแก้ไขชื่อฝ่าย เส้นเชื่อมจากผู้บริหาร เพิ่มตำแหน่ง หรือสลับลำดับ';
+        header.addEventListener('click', () => {
+          if (didDragPan) return;
+          if (isLinkMode && linkSourceId) {
+            handleLinkDeptClick(deptIdx);
+          } else if (!isLinkMode) {
+            openDeptModal(deptIdx);
+          } else {
+            showToast('กรุณาคลิกเลือกการ์ดผู้บริหารต้นทางก่อน แล้วค่อยคลิกกล่องฝ่าย');
+          }
+        });
       }
       col.appendChild(header);
 
@@ -593,6 +827,13 @@
     const execEls = Array.from(executivesRow.querySelectorAll('.member-card.size-executive'));
     const deptHeaderEls = Array.from(departmentsRow.querySelectorAll('.dept-header'));
 
+    const lightBg = isLightBackground();
+    const execLineColor = lightBg ? '#334155' : '#8ab7e8';
+    const execDotColor = lightBg ? '#0f172a' : '#dceeff';
+    const deptPalette = lightBg
+      ? ['#b45309', '#1d4ed8', '#7e22ce', '#047857', '#be123c']
+      : ['#d6b36a', '#60a5fa', '#c084fc', '#34d399', '#fb7185'];
+
     // 1. President -> Executives
     if (presEl && execEls.length > 0) {
       const pRect = getRelativeRect(presEl);
@@ -602,15 +843,15 @@
 
       if (visibleExecs.length > 0) {
         const busY = pRect.bottom + (visibleExecs[0].rect.top - pRect.bottom) / 2;
-        addLine(pRect.cx, pRect.bottom, pRect.cx, busY, '#8ab7e8', 2.2);
-        addDot(pRect.cx, busY, '#dceeff', 3.5);
+        addLine(pRect.cx, pRect.bottom, pRect.cx, busY, execLineColor, 2.2);
+        addDot(pRect.cx, busY, execDotColor, 3.5);
 
         const xs = [pRect.cx, ...visibleExecs.map((v) => v.rect.cx)];
-        addLine(Math.min(...xs), busY, Math.max(...xs), busY, '#8ab7e8', 2.2);
+        addLine(Math.min(...xs), busY, Math.max(...xs), busY, execLineColor, 2.2);
 
         visibleExecs.forEach(({ rect: er, key }) => {
-          addLine(er.cx, busY, er.cx, er.top, '#8ab7e8', 2.2, key);
-          addDot(er.cx, er.top, '#dceeff', 3);
+          addLine(er.cx, busY, er.cx, er.top, execLineColor, 2.2, key);
+          addDot(er.cx, er.top, execDotColor, 3);
         });
       }
     }
@@ -624,7 +865,7 @@
 
       const exRect = getRelativeRect(exEl);
       const isInviting = exEl.classList.contains('status-inviting');
-      const strokeColor = isInviting ? '#5eead4' : '#8ab7e8';
+      const strokeColor = isInviting ? (lightBg ? '#059669' : '#5eead4') : execLineColor;
       const stemX = exRect.left + 16;
 
       const lastSubRect = getRelativeRect(subEls[subEls.length - 1]);
@@ -638,27 +879,58 @@
       });
     });
 
-    // 3. Center Executive -> Departments (Golden-tinted bus line)
+    // 3. Executives -> Departments (Dynamic multi-parent orthogonal bus lines)
     if (execEls.length > 0 && deptHeaderEls.length > 0) {
-      const centerIdx = Math.floor(execEls.length / 2);
-      const centerExecRect = getRelativeRect(execEls[centerIdx]);
-      const visibleDepts = deptHeaderEls
-        .map((el, i) => ({ rect: getRelativeRect(el), key: `dept:${i}` }))
-        .filter((item) => !hiddenSet.has(item.key));
+      const execRectById = new Map();
+      execEls.forEach((el) => {
+        execRectById.set(el.dataset.memberId, getRelativeRect(el));
+      });
+      const deptRectById = new Map();
+      deptHeaderEls.forEach((el) => {
+        deptRectById.set(el.dataset.deptId, getRelativeRect(el));
+      });
 
-      if (visibleDepts.length > 0) {
-        const deptBusY = visibleDepts[0].rect.top - 22;
-        addLine(centerExecRect.cx, centerExecRect.bottom, centerExecRect.cx, deptBusY, '#d6b36a', 2.2);
-        addDot(centerExecRect.cx, deptBusY, '#f7dc88', 3.5);
+      const firstDeptTop = getRelativeRect(deptHeaderEls[0]).top;
+      const groups = new Map(); // execId -> [{ deptId, rect }]
 
-        const xs = [centerExecRect.cx, ...visibleDepts.map((v) => v.rect.cx)];
-        addLine(Math.min(...xs), deptBusY, Math.max(...xs), deptBusY, '#d6b36a', 2.2);
-
-        visibleDepts.forEach(({ rect: dr, key }) => {
-          addLine(dr.cx, deptBusY, dr.cx, dr.top, '#d6b36a', 2, key);
-          addDot(dr.cx, dr.top, '#f7dc88', 2.8);
+      (chartData.departments || []).forEach((dept) => {
+        const dRect = deptRectById.get(dept.id);
+        if (!dRect) return;
+        const parentIds = Array.isArray(dept.parentExecIds) ? dept.parentExecIds : [];
+        parentIds.forEach((execId) => {
+          if (!execRectById.has(execId)) return;
+          if (!groups.has(execId)) groups.set(execId, []);
+          groups.get(execId).push({ deptId: dept.id, rect: dRect });
         });
-      }
+      });
+
+      const activeExecIds = Array.from(groups.keys());
+      const centerExecId = chartData.executives[Math.floor(chartData.executives.length / 2)]?.id;
+
+      activeExecIds.forEach((execId, laneIdx) => {
+        const exRect = execRectById.get(execId);
+        const targets = groups.get(execId);
+        if (!exRect || !targets || targets.length === 0) return;
+
+        const color = execId === centerExecId
+          ? deptPalette[0]
+          : deptPalette[(laneIdx + 1) % deptPalette.length];
+        const dotColor = lightBg ? color : '#fff4d4';
+        const busY = firstDeptTop - 18 - laneIdx * 10;
+
+        // Vertical trunk from executive down to its horizontal bus lane
+        addLine(exRect.cx, exRect.bottom, exRect.cx, busY, color, 2.2);
+        addDot(exRect.cx, busY, dotColor, 3.4);
+
+        const xs = [exRect.cx, ...targets.map((t) => t.rect.cx)];
+        addLine(Math.min(...xs), busY, Math.max(...xs), busY, color, 2.2);
+
+        targets.forEach(({ deptId, rect: dr }) => {
+          const structKey = `deptLink:${execId}:${deptId}`;
+          addLine(dr.cx, busY, dr.cx, dr.top, color, 2, structKey);
+          addDot(dr.cx, dr.top, dotColor, 2.8);
+        });
+      });
     }
 
     connectorLayer.innerHTML = paths.join('') + dots.join('') + hits.join('');
@@ -740,29 +1012,50 @@
     customLinksLayer.innerHTML = parts.join('');
   }
 
-  // ===================== ZOOM / FIT =====================
-  function applyZoom(scale) {
-    currentZoom = Math.min(Math.max(scale, 0.45), 1.5);
-    zoomWrapper.style.transform = `scale(${currentZoom})`;
-    // Adjust wrapper box height/width so scrollbars behave cleanly
-    const stageH = chartStage.offsetHeight;
-    const stageW = chartStage.offsetWidth;
-    zoomWrapper.style.width = `${stageW}px`;
-    zoomWrapper.style.height = `${stageH * currentZoom}px`;
-    if (zoomFitBtn) {
-      zoomFitBtn.textContent = isFitMode ? 'พอดีจอ' : `${Math.round(currentZoom * 100)}%`;
+  // ===================== FREE PAN & ZOOM / RECENTER =====================
+  function updateViewportTransform() {
+    if (isExportMode) return;
+    zoomWrapper.style.transform = `translate(${panX}px, ${panY}px) scale(${currentZoom})`;
+    if (zoomPercentEl) {
+      zoomPercentEl.textContent = `${Math.round(currentZoom * 100)}%`;
     }
+  }
+
+  function applyZoom(scale, focalClientX = null, focalClientY = null) {
+    const newZoom = Math.min(Math.max(scale, 0.25), 2.5);
+    if (focalClientX !== null && focalClientY !== null) {
+      const vpRect = viewport.getBoundingClientRect();
+      const fx = focalClientX - vpRect.left;
+      const fy = focalClientY - vpRect.top;
+      const worldX = (fx - panX) / currentZoom;
+      const worldY = (fy - panY) / currentZoom;
+      currentZoom = newZoom;
+      panX = fx - worldX * currentZoom;
+      panY = fy - worldY * currentZoom;
+    } else {
+      const vpW = viewport.clientWidth;
+      const vpH = viewport.clientHeight;
+      const worldX = (vpW / 2 - panX) / currentZoom;
+      const worldY = (vpH / 2 - panY) / currentZoom;
+      currentZoom = newZoom;
+      panX = vpW / 2 - worldX * currentZoom;
+      panY = vpH / 2 - worldY * currentZoom;
+    }
+    updateViewportTransform();
   }
 
   function fitToViewport() {
     if (isExportMode) return;
     isFitMode = true;
-    const availW = viewport.clientWidth - 40;
-    const availH = viewport.clientHeight - 40;
+    const vpW = viewport.clientWidth;
+    const vpH = viewport.clientHeight;
     const stageW = 1920;
     const stageH = Math.max(1080, chartStage.offsetHeight);
-    const scale = Math.min(availW / stageW, availH / stageH, 1);
-    applyZoom(scale);
+    const scale = Math.min((vpW - 36) / stageW, (vpH - 36) / stageH, 1);
+    currentZoom = Math.min(Math.max(scale, 0.25), 1.5);
+    panX = Math.round((vpW - stageW * currentZoom) / 2);
+    panY = Math.round(Math.max(16, (vpH - stageH * currentZoom) / 2));
+    updateViewportTransform();
   }
 
   // ===================== MEMBER MODAL =====================
@@ -920,7 +1213,7 @@
     if (btnLinkMode) btnLinkMode.classList.toggle('active', active);
     if (linkModeBanner) linkModeBanner.classList.toggle('hidden', !active);
     if (linkModeText) {
-      linkModeText.textContent = 'โหมดจัดการเส้นความสัมพันธ์: คลิกการ์ดต้นทาง → คลิกการ์ดปลายทางเพื่อเชื่อมเส้น (หรือคลิกที่เส้นที่มีอยู่เพื่อลบ)';
+      linkModeText.textContent = 'โหมดเพิ่ม/ลดเส้นโครงสร้าง: คลิกการ์ดผู้บริหาร → คลิกกล่องฝ่าย (สีทอง) เพื่อเพิ่ม/ลดเส้นเชื่อม หรือคลิกที่เส้นที่มีอยู่เพื่อลบ';
     }
     if (active && !showCustomLinks) {
       showCustomLinks = true;
@@ -929,12 +1222,35 @@
     renderChart();
   }
 
+  async function handleLinkDeptClick(deptIdx) {
+    const dept = chartData.departments[deptIdx];
+    const exec = (chartData.executives || []).find((e) => e.id === linkSourceId);
+    if (!dept || !exec) {
+      showToast('เส้นโครงสร้างไปยังฝ่ายต้องเริ่มจากแถวผู้บริหาร (อุปนายก / เลขาฯ / เหรัญญิก)');
+      return;
+    }
+    if (!Array.isArray(dept.parentExecIds)) dept.parentExecIds = [];
+    const idx = dept.parentExecIds.indexOf(exec.id);
+    if (idx >= 0) {
+      dept.parentExecIds.splice(idx, 1);
+      showToast(`ลบเส้นเชื่อม ${exec.name || exec.position} → ${dept.name} แล้ว`);
+    } else {
+      dept.parentExecIds.push(exec.id);
+      showToast(`เพิ่มเส้นเชื่อม ${exec.name || exec.position} → ${dept.name} แล้ว`);
+    }
+    renderChart();
+    await persistData(true);
+  }
+
   function handleLinkCardClick(memberId) {
     if (!linkSourceId) {
       linkSourceId = memberId;
       const info = findMemberById(memberId);
+      const isExec = (chartData.executives || []).some((e) => e.id === memberId);
       if (linkModeText) {
-        linkModeText.textContent = `เลือกต้นทางแล้ว: "${info ? info.label : memberId}" → คลิกการ์ดปลายทางเพื่อสร้างเส้นเชื่อม`;
+        linkModeText.textContent = isExec
+          ? `เลือกผู้บริหาร "${info ? info.label : memberId}" แล้ว → คลิกกล่องฝ่ายสีทองเพื่อเพิ่ม/ลดเส้นโครงสร้าง (หรือคลิกการ์ดอื่นเพื่อเชื่อมเส้นโค้ง)`
+          : `เลือกต้นทางแล้ว: "${info ? info.label : memberId}" → คลิกการ์ดปลายทางเพื่อสร้างเส้นเชื่อม`;
       }
       renderChart();
       return;
@@ -943,7 +1259,7 @@
     if (linkSourceId === memberId) {
       linkSourceId = null;
       if (linkModeText) {
-        linkModeText.textContent = 'โหมดจัดการเส้นความสัมพันธ์: คลิกการ์ดต้นทาง → คลิกการ์ดปลายทางเพื่อเชื่อมเส้น (หรือคลิกที่เส้นที่มีอยู่เพื่อลบ)';
+        linkModeText.textContent = 'โหมดเพิ่ม/ลดเส้นโครงสร้าง: คลิกการ์ดผู้บริหาร → คลิกกล่องฝ่าย (สีทอง) เพื่อเพิ่ม/ลดเส้นเชื่อม หรือคลิกที่เส้นที่มีอยู่เพื่อลบ';
       }
       renderChart();
       return;
@@ -1071,17 +1387,39 @@
   }
 
   // ===================== DEPT MODAL =====================
+  function renderDeptParentsChecklist(selectedIds) {
+    if (!deptParentsList) return;
+    const sel = new Set(selectedIds || []);
+    deptParentsList.innerHTML = '';
+    (chartData.executives || []).forEach((exec) => {
+      const lbl = document.createElement('label');
+      lbl.className = 'dept-parent-item';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = exec.id;
+      cb.checked = sel.has(exec.id);
+      const span = document.createElement('span');
+      span.textContent = `${exec.position}${exec.name ? ` (${exec.name})` : ''}`;
+      lbl.appendChild(cb);
+      lbl.appendChild(span);
+      deptParentsList.appendChild(lbl);
+    });
+  }
+
   function openDeptModal(deptIdx) {
     editingDeptIdx = deptIdx;
+    const defaultCenterId = chartData.executives[Math.floor(chartData.executives.length / 2)]?.id;
     if (deptIdx === null) {
       deptModalTitle.textContent = 'เพิ่มฝ่ายใหม่';
       inputDeptName.value = '';
+      renderDeptParentsChecklist(defaultCenterId ? [defaultCenterId] : []);
       deptExistingActions.classList.add('hidden');
       btnDeleteDept.classList.add('hidden');
     } else {
       const dept = chartData.departments[deptIdx];
       deptModalTitle.textContent = 'จัดการฝ่าย';
       inputDeptName.value = dept.name;
+      renderDeptParentsChecklist(dept.parentExecIds || []);
       deptExistingActions.classList.remove('hidden');
       btnDeleteDept.classList.remove('hidden');
     }
@@ -1150,16 +1488,182 @@
       renderChart();
     });
 
-    // Zoom controls
+    // Zoom controls & Recenter
     document.getElementById('btn-zoom-out').addEventListener('click', () => {
       isFitMode = false;
-      applyZoom(currentZoom - 0.1);
+      applyZoom(currentZoom - 0.12);
     });
     document.getElementById('btn-zoom-in').addEventListener('click', () => {
       isFitMode = false;
-      applyZoom(currentZoom + 0.1);
+      applyZoom(currentZoom + 0.12);
     });
-    zoomFitBtn.addEventListener('click', fitToViewport);
+    zoomFitBtn.addEventListener('click', () => {
+      fitToViewport();
+      showToast('จัดกึ่งกลางแผนผังแล้ว', 1400);
+    });
+
+    // Free Pan & Zoom on Viewport (Mouse drag + Wheel zoom + Touch pan/pinch)
+    viewport.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 && e.button !== 1) return;
+      if (e.target.closest('button, input')) return;
+      isPanning = true;
+      didDragPan = false;
+      panStartX = e.clientX;
+      panStartY = e.clientY;
+      panOriginX = panX;
+      panOriginY = panY;
+      viewport.classList.add('is-panning');
+      hideHoverPhoto();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isPanning) return;
+      const dx = e.clientX - panStartX;
+      const dy = e.clientY - panStartY;
+      if (Math.hypot(dx, dy) > 4) {
+        didDragPan = true;
+        isFitMode = false;
+      }
+      panX = panOriginX + dx;
+      panY = panOriginY + dy;
+      updateViewportTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!isPanning) return;
+      isPanning = false;
+      viewport.classList.remove('is-panning');
+      if (didDragPan) {
+        setTimeout(() => { didDragPan = false; }, 30);
+      }
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      isFitMode = false;
+      hideHoverPhoto();
+      const factor = e.deltaY < 0 ? 1.1 : 0.91;
+      applyZoom(currentZoom * factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    viewport.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        isPanning = true;
+        didDragPan = false;
+        panStartX = e.touches[0].clientX;
+        panStartY = e.touches[0].clientY;
+        panOriginX = panX;
+        panOriginY = panY;
+      } else if (e.touches.length === 2) {
+        isPanning = false;
+        pinchStartDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        pinchStartZoom = currentZoom;
+      }
+    }, { passive: true });
+
+    viewport.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1 && isPanning) {
+        const dx = e.touches[0].clientX - panStartX;
+        const dy = e.touches[0].clientY - panStartY;
+        if (Math.hypot(dx, dy) > 5) {
+          didDragPan = true;
+          isFitMode = false;
+        }
+        panX = panOriginX + dx;
+        panY = panOriginY + dy;
+        updateViewportTransform();
+      } else if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        isFitMode = false;
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        applyZoom(pinchStartZoom * (dist / pinchStartDist), midX, midY);
+      }
+    }, { passive: false });
+
+    viewport.addEventListener('touchend', () => {
+      isPanning = false;
+      pinchStartDist = 0;
+      if (didDragPan) {
+        setTimeout(() => { didDragPan = false; }, 50);
+      }
+    });
+
+    // Background Picker Dropdown & Presets
+    if (btnBgPicker && bgMenu) {
+      btnBgPicker.addEventListener('click', (e) => {
+        e.stopPropagation();
+        moreMenu.classList.add('hidden');
+        bgMenu.classList.toggle('hidden');
+      });
+      bgMenu.addEventListener('click', (e) => e.stopPropagation());
+    }
+
+    document.querySelectorAll('#bg-preset-grid .bg-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        ensureChartMeta(chartData);
+        chartData.background = { value: btn.dataset.bg, image: '' };
+        applyBackground();
+        drawConnectors();
+        await persistData(true);
+      });
+    });
+
+    if (inputBgColor) {
+      inputBgColor.addEventListener('input', () => {
+        ensureChartMeta(chartData);
+        chartData.background = { value: inputBgColor.value, image: '' };
+        applyBackground();
+        drawConnectors();
+      });
+      inputBgColor.addEventListener('change', () => persistData(true));
+    }
+
+    const btnPickBgImage = document.getElementById('btn-pick-bg-image');
+    if (btnPickBgImage && inputBgImage) {
+      btnPickBgImage.addEventListener('click', () => inputBgImage.click());
+      inputBgImage.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = async () => {
+            const maxW = 1920;
+            const scale = Math.min(1, maxW / img.width);
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * scale);
+            c.height = Math.round(img.height * scale);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            ensureChartMeta(chartData);
+            chartData.background.image = c.toDataURL('image/jpeg', 0.82);
+            applyBackground();
+            drawConnectors();
+            await persistData();
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        inputBgImage.value = '';
+      });
+    }
+
+    if (btnClearBgImage) {
+      btnClearBgImage.addEventListener('click', async () => {
+        ensureChartMeta(chartData);
+        chartData.background.image = '';
+        applyBackground();
+        drawConnectors();
+        await persistData();
+      });
+    }
 
     // Affiliation filter pills
     document.querySelectorAll('#aff-filter-pills .aff-pill').forEach((btn) => {
@@ -1220,6 +1724,19 @@
       const key = target.dataset.structKey;
       if (!key) return;
       ensureChartMeta(chartData);
+
+      if (key.startsWith('deptLink:')) {
+        const [, execId, deptId] = key.split(':');
+        const dept = (chartData.departments || []).find((d) => d.id === deptId);
+        if (dept && Array.isArray(dept.parentExecIds)) {
+          dept.parentExecIds = dept.parentExecIds.filter((id) => id !== execId);
+          renderChart();
+          await persistData(true);
+          showToast(`ลบเส้นเชื่อมโครงสร้างไปยัง ${dept.name} แล้ว`);
+        }
+        return;
+      }
+
       if (!chartData.hiddenStructuralKeys.includes(key)) {
         chartData.hiddenStructuralKeys.push(key);
         renderChart();
@@ -1238,19 +1755,13 @@
       });
     }
 
-    // Photo upload handlers
+    // Photo upload -> opens Interactive Circular Cropper Modal
     if (btnPickPhoto && inputPhotoFile) {
       btnPickPhoto.addEventListener('click', () => inputPhotoFile.click());
-      inputPhotoFile.addEventListener('change', async (e) => {
+      inputPhotoFile.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
-        try {
-          pendingPhotoDataUrl = await resizeImageToDataUrl(file, 256);
-          renderPhotoPreview(pendingPhotoDataUrl);
-          showToast('อัปโหลดรูปภาพแล้ว (กด "บันทึก" เพื่อยืนยัน)');
-        } catch (err) {
-          showToast(err.message || 'ไม่สามารถอ่านไฟล์รูปภาพได้');
-        }
+        openCropModal(file);
         inputPhotoFile.value = '';
       });
     }
@@ -1259,6 +1770,62 @@
         pendingPhotoDataUrl = '';
         renderPhotoPreview('');
       });
+    }
+
+    // Cropper interactive controls (mouse + touch drag + zoom slider + wheel)
+    if (cropStage && cropZoomRange) {
+      cropZoomRange.addEventListener('input', () => {
+        cropScale = parseFloat(cropZoomRange.value) || 1;
+        cropZoomVal.textContent = `${Math.round(cropScale * 100)}%`;
+        drawCropCanvas();
+      });
+
+      cropStage.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const next = Math.min(Math.max(cropScale + (e.deltaY < 0 ? 0.12 : -0.12), 1), 3.5);
+        cropScale = next;
+        cropZoomRange.value = String(next);
+        cropZoomVal.textContent = `${Math.round(cropScale * 100)}%`;
+        drawCropCanvas();
+      }, { passive: false });
+
+      const startCropDrag = (x, y) => {
+        cropDragging = true;
+        cropDragStartX = x;
+        cropDragStartY = y;
+        cropDragOriginX = cropOffsetX;
+        cropDragOriginY = cropOffsetY;
+      };
+      const moveCropDrag = (x, y) => {
+        if (!cropDragging) return;
+        cropOffsetX = cropDragOriginX + (x - cropDragStartX);
+        cropOffsetY = cropDragOriginY + (y - cropDragStartY);
+        drawCropCanvas();
+      };
+
+      cropStage.addEventListener('mousedown', (e) => startCropDrag(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => moveCropDrag(e.clientX, e.clientY));
+      window.addEventListener('mouseup', () => { cropDragging = false; });
+
+      cropStage.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) startCropDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      cropStage.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && cropDragging) {
+          e.preventDefault();
+          moveCropDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+      cropStage.addEventListener('touchend', () => { cropDragging = false; });
+
+      document.getElementById('btn-confirm-crop').addEventListener('click', () => {
+        pendingPhotoDataUrl = exportCroppedPhoto();
+        renderPhotoPreview(pendingPhotoDataUrl);
+        closeCropModal();
+        showToast('ครอปรูปโปรไฟล์แล้ว (กด "บันทึก" เพื่อยืนยัน)');
+      });
+      document.getElementById('btn-cancel-crop').addEventListener('click', closeCropModal);
+      document.getElementById('crop-modal-close').addEventListener('click', closeCropModal);
     }
 
     // Contact quick viewer buttons
@@ -1432,9 +1999,13 @@
     // Dropdown menu
     moreMenuBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (bgMenu) bgMenu.classList.add('hidden');
       moreMenu.classList.toggle('hidden');
     });
-    document.addEventListener('click', () => moreMenu.classList.add('hidden'));
+    document.addEventListener('click', () => {
+      moreMenu.classList.add('hidden');
+      if (bgMenu) bgMenu.classList.add('hidden');
+    });
 
     // Export JSON (Electron OR iPad/Web Share/Download)
     document.getElementById('btn-export-json').addEventListener('click', async () => {
@@ -1622,10 +2193,14 @@
       const name = inputDeptName.value.trim();
       if (!name) return;
 
+      const selectedParentIds = Array.from(deptParentsList.querySelectorAll('input[type="checkbox"]:checked'))
+        .map((cb) => cb.value);
+
       if (editingDeptIdx === null) {
         chartData.departments.push({
           id: uid('dept'),
           name,
+          parentExecIds: selectedParentIds,
           members: [
             { id: uid('mem'), position: 'ประธานฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' },
             { id: uid('mem'), position: 'รองประธานฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' }
@@ -1633,6 +2208,7 @@
         });
       } else {
         chartData.departments[editingDeptIdx].name = name;
+        chartData.departments[editingDeptIdx].parentExecIds = selectedParentIds;
       }
 
       closeDeptModal();
@@ -1707,7 +2283,9 @@
         closeContactModal();
         closeLinkModal();
         closeManageLinksModal();
+        closeCropModal();
         moreMenu.classList.add('hidden');
+        if (bgMenu) bgMenu.classList.add('hidden');
         if (isLinkMode) setLinkMode(false);
       }
     });
