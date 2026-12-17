@@ -700,7 +700,10 @@ html, body {
   border-radius: 14px;
   overflow: hidden;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-  padding: 46px 24px 28px;
+  padding: 42px 24px 42px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .chart-stage.theme-custom .bg-network {
