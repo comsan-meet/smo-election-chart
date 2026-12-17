@@ -1,0 +1,1773 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'smo_election_chart_v1';
+  const AFFILIATION_LABELS = {
+    smo: 'สโมสร',
+    comsan: 'คมสัน',
+    independent: 'อิสระ'
+  };
+  const isExportMode = new URLSearchParams(window.location.search).get('export') === '1';
+
+  let chartData = null;
+  let activeFilter = null; // 'confirmed' | 'inviting' | 'deciding' | 'vacant' | null
+  let activeAffFilter = 'all'; // 'all' | 'smo' | 'comsan' | 'independent' | 'none'
+  let showAffiliationView = true;
+  let showCustomLinks = true;
+  let showPhotos = true;
+  let searchQuery = '';
+  let currentZoom = 1;
+  let isFitMode = true;
+
+  // Link mode state
+  let isLinkMode = false;
+  let linkSourceId = null;
+  let editingLinkId = null;
+  let pendingLinkPair = null; // { fromId, toId }
+  let selectedLinkColor = '#facc15';
+  let selectedLinkStyle = 'dashed';
+
+  // Modal state
+  let editingTarget = null; // { kind: 'president' | 'executive' | 'assistant' | 'deptMember', execIdx?, subIdx?, deptIdx?, memIdx? }
+  let viewingContactTarget = null;
+  let selectedModalStatus = 'confirmed';
+  let selectedModalAffiliation = '';
+  let pendingPhotoDataUrl = '';
+  let editingDeptIdx = null; // number or null (when adding new dept)
+
+  // DOM refs
+  const viewport = document.getElementById('viewport');
+  const zoomWrapper = document.getElementById('zoom-wrapper');
+  const chartStage = document.getElementById('chart-stage');
+  const connectorLayer = document.getElementById('connector-layer');
+  const customLinksLayer = document.getElementById('custom-links-layer');
+  const presidentSlot = document.getElementById('president-slot');
+  const executivesRow = document.getElementById('executives-row');
+  const departmentsRow = document.getElementById('departments-row');
+  const toastEl = document.getElementById('toast');
+  const legendAffDivider = document.getElementById('legend-aff-divider');
+  const legendAffGroup = document.getElementById('legend-aff-group');
+
+  // Toolbar refs
+  const searchInput = document.getElementById('search-input');
+  const searchClear = document.getElementById('search-clear');
+  const zoomFitBtn = document.getElementById('btn-zoom-fit');
+  const moreMenuBtn = document.getElementById('btn-more-menu');
+  const moreMenu = document.getElementById('more-menu');
+  const btnToggleAffView = document.getElementById('btn-toggle-aff-view');
+  const btnToggleLinksView = document.getElementById('btn-toggle-links-view');
+  const btnTogglePhotoView = document.getElementById('btn-toggle-photo-view');
+  const btnLinkMode = document.getElementById('btn-link-mode');
+  const btnManageLinks = document.getElementById('btn-manage-links');
+  const linkModeBanner = document.getElementById('link-mode-banner');
+  const linkModeText = document.getElementById('link-mode-text');
+
+  // Photo & Contact inputs inside member modal
+  const memberPhotoPreview = document.getElementById('member-photo-preview');
+  const inputPhotoFile = document.getElementById('input-photo-file');
+  const btnPickPhoto = document.getElementById('btn-pick-photo');
+  const btnRemovePhoto = document.getElementById('btn-remove-photo');
+  const inputContactPhone = document.getElementById('input-contact-phone');
+  const inputContactLine = document.getElementById('input-contact-line');
+  const inputContactIg = document.getElementById('input-contact-ig');
+  const inputContactFb = document.getElementById('input-contact-fb');
+  const inputContactNote = document.getElementById('input-contact-note');
+
+  // Contact quick viewer modal refs
+  const contactModal = document.getElementById('contact-modal');
+  const contactViewAvatar = document.getElementById('contact-view-avatar');
+  const contactViewName = document.getElementById('contact-view-name');
+  const contactViewSub = document.getElementById('contact-view-sub');
+  const contactViewList = document.getElementById('contact-view-list');
+
+  // Link modals refs
+  const linkModal = document.getElementById('link-modal');
+  const linkForm = document.getElementById('link-form');
+  const linkModalTitle = document.getElementById('link-modal-title');
+  const linkModalPair = document.getElementById('link-modal-pair');
+  const inputLinkLabel = document.getElementById('input-link-label');
+  const btnDeleteLink = document.getElementById('btn-delete-link');
+
+  const manageLinksModal = document.getElementById('manage-links-modal');
+  const manageLinksList = document.getElementById('manage-links-list');
+  const hiddenStructuralBar = document.getElementById('hidden-structural-bar');
+  const hiddenStructuralText = document.getElementById('hidden-structural-text');
+
+  // Member modal refs
+  const memberModal = document.getElementById('member-modal');
+  const memberForm = document.getElementById('member-form');
+  const memberModalTitle = document.getElementById('member-modal-title');
+  const memberModalContext = document.getElementById('member-modal-context');
+  const inputPosition = document.getElementById('input-position');
+  const inputName = document.getElementById('input-name');
+  const inputMajor = document.getElementById('input-major');
+  const inputYear = document.getElementById('input-year');
+  const inputVacantNote = document.getElementById('input-vacant-note');
+  const inputVacantBadge = document.getElementById('input-vacant-badge');
+  const personFields = document.getElementById('person-fields');
+  const vacantFields = document.getElementById('vacant-fields');
+  const btnAddSubExec = document.getElementById('btn-add-sub-exec');
+  const btnDeleteMember = document.getElementById('btn-delete-member');
+
+  // Dept modal refs
+  const deptModal = document.getElementById('dept-modal');
+  const deptForm = document.getElementById('dept-form');
+  const deptModalTitle = document.getElementById('dept-modal-title');
+  const inputDeptName = document.getElementById('input-dept-name');
+  const deptExistingActions = document.getElementById('dept-existing-actions');
+  const btnDeleteDept = document.getElementById('btn-delete-dept');
+
+  // Header modal refs
+  const headerModal = document.getElementById('header-modal');
+  const headerForm = document.getElementById('header-form');
+  const inputChartTitle = document.getElementById('input-chart-title');
+  const inputChartSubtitle = document.getElementById('input-chart-subtitle');
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function uid(prefix = 'id') {
+    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  let toastTimer = null;
+  function showToast(msg, duration = 2600) {
+    if (isExportMode) return;
+    toastEl.textContent = msg;
+    toastEl.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.add('hidden');
+    }, duration);
+  }
+
+  function ensureChartMeta(data) {
+    if (!Array.isArray(data.customLinks)) data.customLinks = [];
+    if (!Array.isArray(data.hiddenStructuralKeys)) data.hiddenStructuralKeys = [];
+    return data;
+  }
+
+  function hasContactInfo(member) {
+    if (!member || !member.contact) return false;
+    const c = member.contact;
+    return Boolean(
+      (c.phone && c.phone.trim()) ||
+      (c.line && c.line.trim()) ||
+      (c.ig && c.ig.trim()) ||
+      (c.fb && c.fb.trim()) ||
+      (c.note && c.note.trim())
+    );
+  }
+
+  function findMemberById(id) {
+    if (!chartData || !id) return null;
+    if (chartData.president && chartData.president.id === id) {
+      return { member: chartData.president, label: chartData.president.name || chartData.president.position };
+    }
+    for (const ex of chartData.executives || []) {
+      if (ex.id === id) return { member: ex, label: ex.name || ex.position };
+      for (const sub of ex.children || []) {
+        if (sub.id === id) return { member: sub, label: sub.name || sub.position };
+      }
+    }
+    for (const d of chartData.departments || []) {
+      for (const m of d.members || []) {
+        if (m.id === id) return { member: m, label: `${m.name || m.position} (${d.name})` };
+      }
+    }
+    return null;
+  }
+
+  function resizeImageToDataUrl(file, maxSize = 256) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('อ่านไฟล์รูปภาพไม่สำเร็จ'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('ไฟล์รูปภาพไม่ถูกต้อง'));
+        img.onload = () => {
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          const canvas = document.createElement('canvas');
+          canvas.width = maxSize;
+          canvas.height = maxSize;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
+          resolve(canvas.toDataURL('image/jpeg', 0.86));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderPhotoPreview(dataUrl) {
+    if (!memberPhotoPreview) return;
+    if (dataUrl) {
+      memberPhotoPreview.innerHTML = `<img src="${dataUrl}" alt="Profile" />`;
+      btnRemovePhoto.classList.remove('hidden');
+    } else {
+      memberPhotoPreview.innerHTML = `<span class="photo-placeholder"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></span>`;
+      btnRemovePhoto.classList.add('hidden');
+    }
+  }
+
+  async function loadInitialData() {
+    if (window.smoAPI && window.smoAPI.loadData) {
+      try {
+        const res = await window.smoAPI.loadData();
+        if (res && res.ok && res.data && res.data.president) {
+          return ensureChartMeta(res.data);
+        }
+      } catch (_) {}
+    }
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.president) return ensureChartMeta(parsed);
+      }
+    } catch (_) {}
+    return ensureChartMeta(deepClone(window.DEFAULT_CHART_DATA));
+  }
+
+  async function persistData(silent = false) {
+    if (isExportMode) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(chartData));
+    } catch (_) {}
+    if (window.smoAPI && window.smoAPI.saveData) {
+      const res = await window.smoAPI.saveData(chartData);
+      if (res && res.ok && !silent) {
+        showToast('บันทึกข้อมูลอัตโนมัติแล้ว');
+      }
+    } else if (!silent) {
+      showToast('บันทึกข้อมูลแล้ว');
+    }
+  }
+
+  function formatMeta(member) {
+    const parts = [];
+    if (member.major && member.major.trim()) parts.push(`สาขา ${member.major.trim()}`);
+    if (member.year && member.year.trim()) parts.push(`ชั้นปี ${member.year.trim()}`);
+    return parts.join(' • ');
+  }
+
+  function matchesFilterAndSearch(member, deptName = '') {
+    const statusOk = !activeFilter || member.status === activeFilter;
+
+    let affOk = true;
+    if (activeAffFilter !== 'all') {
+      const aff = member.affiliation || '';
+      if (member.status === 'vacant') {
+        affOk = false;
+      } else if (activeAffFilter === 'none') {
+        affOk = !aff;
+      } else {
+        affOk = aff === activeAffFilter;
+      }
+    }
+
+    if (!searchQuery) return { statusOk: statusOk && affOk, searchHit: false };
+    const q = searchQuery.toLowerCase();
+    const affLabel = AFFILIATION_LABELS[member.affiliation] || '';
+    const haystack = [
+      member.position || '',
+      member.name || '',
+      member.major || '',
+      member.year ? `ปี ${member.year}` : '',
+      affLabel,
+      deptName || ''
+    ].join(' ').toLowerCase();
+    const searchHit = haystack.includes(q);
+    return { statusOk: statusOk && affOk, searchHit };
+  }
+
+  function createMemberCard(member, sizeClass, onClick, targetObj, deptName = '') {
+    const card = document.createElement('div');
+    const status = member.status || 'confirmed';
+    card.className = `member-card ${sizeClass} status-${status}`;
+    card.dataset.memberId = member.id;
+
+    if (isLinkMode && linkSourceId === member.id) {
+      card.classList.add('link-source');
+    }
+
+    // Filter / Search visual cue (never applied in export mode)
+    if (!isExportMode) {
+      const { statusOk, searchHit } = matchesFilterAndSearch(member, deptName);
+      const hasAnyFilter = Boolean(activeFilter) || activeAffFilter !== 'all';
+      if (hasAnyFilter && !statusOk) {
+        card.classList.add('dimmed');
+      } else if (searchQuery) {
+        if (searchHit) card.classList.add('highlighted');
+        else card.classList.add('dimmed');
+      }
+    }
+
+    // Affiliation badge (top-left pill) when view is enabled and member is not vacant
+    if (showAffiliationView && status !== 'vacant' && member.affiliation && AFFILIATION_LABELS[member.affiliation]) {
+      const affBadge = document.createElement('span');
+      affBadge.className = `aff-badge ${member.affiliation}`;
+      affBadge.textContent = AFFILIATION_LABELS[member.affiliation];
+      card.appendChild(affBadge);
+    }
+
+    const topBar = document.createElement('div');
+    topBar.className = 'card-top-bar';
+    topBar.textContent = member.position || 'ตำแหน่ง';
+    card.appendChild(topBar);
+
+    const hasAvatar = showPhotos && status !== 'vacant' && Boolean(member.photo);
+    const body = document.createElement('div');
+    body.className = hasAvatar ? 'card-body has-avatar' : 'card-body';
+
+    if (hasAvatar) {
+      const img = document.createElement('img');
+      img.className = 'card-avatar';
+      img.src = member.photo;
+      img.alt = member.name || '';
+      body.appendChild(img);
+    }
+
+    const infoWrap = document.createElement('div');
+    infoWrap.className = 'card-info';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'member-name';
+    if (status === 'vacant') {
+      nameEl.textContent = member.name && member.name.trim() ? member.name.trim() : '(ว่าง)';
+    } else {
+      nameEl.textContent = member.name && member.name.trim() ? member.name.trim() : '(ยังไม่ระบุชื่อ)';
+    }
+    infoWrap.appendChild(nameEl);
+
+    if (status === 'vacant') {
+      const noteEl = document.createElement('div');
+      noteEl.className = 'vacant-note';
+      noteEl.textContent = member.vacantNote || 'รอเปิดรับสมัคร / สรรหา';
+      infoWrap.appendChild(noteEl);
+    } else {
+      const metaText = formatMeta(member);
+      if (metaText) {
+        const metaEl = document.createElement('div');
+        metaEl.className = 'member-meta';
+        metaEl.textContent = metaText;
+        infoWrap.appendChild(metaEl);
+      }
+    }
+
+    body.appendChild(infoWrap);
+    card.appendChild(body);
+
+    // Quick Contact button on card (hidden in export mode)
+    if (!isExportMode && status !== 'vacant' && hasContactInfo(member)) {
+      const contactBtn = document.createElement('button');
+      contactBtn.type = 'button';
+      contactBtn.className = 'contact-trigger-btn';
+      contactBtn.title = 'ดูข้อมูลการติดต่อ (Contact)';
+      contactBtn.innerHTML = `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>`;
+      contactBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isLinkMode) return;
+        openContactModal(targetObj);
+      });
+      card.appendChild(contactBtn);
+    }
+
+    // Status badges
+    if (status === 'confirmed') {
+      const check = document.createElement('span');
+      check.className = 'check-badge';
+      check.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+      card.appendChild(check);
+    } else if (status === 'inviting') {
+      const tag = document.createElement('span');
+      tag.className = 'status-tag inviting';
+      tag.textContent = 'กำลังทาบทาม';
+      card.appendChild(tag);
+    } else if (status === 'deciding') {
+      const tag = document.createElement('span');
+      tag.className = 'status-tag deciding';
+      tag.textContent = 'กำลังตัดสินใจ';
+      card.appendChild(tag);
+    } else if (status === 'vacant' && member.vacantBadge && member.vacantBadge.trim()) {
+      const tag = document.createElement('span');
+      tag.className = 'status-tag vacant';
+      tag.textContent = member.vacantBadge.trim();
+      card.appendChild(tag);
+    }
+
+    if (!isExportMode) {
+      card.title = isLinkMode
+        ? 'คลิกเพื่อเลือกเชื่อมเส้นความสัมพันธ์'
+        : 'คลิกเพื่อแก้ไขชื่อ สาขา ชั้นปี ตำแหน่ง สถานะ รูปภาพ และข้อมูลติดต่อ';
+      card.addEventListener('click', () => {
+        if (isLinkMode) {
+          handleLinkCardClick(member.id);
+        } else {
+          onClick();
+        }
+      });
+    }
+
+    return card;
+  }
+
+  function updateSummaryCounts() {
+    const counts = { confirmed: 0, inviting: 0, deciding: 0, vacant: 0 };
+    const affCounts = { smo: 0, comsan: 0, independent: 0, none: 0 };
+    const tally = (m) => {
+      if (!m) return;
+      const s = m.status || 'confirmed';
+      if (counts[s] !== undefined) counts[s]++;
+      if (s !== 'vacant') {
+        const aff = m.affiliation || '';
+        if (affCounts[aff] !== undefined) affCounts[aff]++;
+        else affCounts.none++;
+      }
+    };
+    tally(chartData.president);
+    (chartData.executives || []).forEach((ex) => {
+      tally(ex);
+      (ex.children || []).forEach(tally);
+    });
+    (chartData.departments || []).forEach((d) => {
+      (d.members || []).forEach(tally);
+    });
+
+    const elC = document.getElementById('count-confirmed');
+    const elI = document.getElementById('count-inviting');
+    const elD = document.getElementById('count-deciding');
+    const elV = document.getElementById('count-vacant');
+    if (elC) elC.textContent = counts.confirmed;
+    if (elI) elI.textContent = counts.inviting;
+    if (elD) elD.textContent = counts.deciding;
+    if (elV) elV.textContent = counts.vacant;
+
+    const elAffSmo = document.getElementById('count-aff-smo');
+    const elAffComsan = document.getElementById('count-aff-comsan');
+    const elAffInd = document.getElementById('count-aff-independent');
+    const elAffNone = document.getElementById('count-aff-none');
+    if (elAffSmo) elAffSmo.textContent = affCounts.smo;
+    if (elAffComsan) elAffComsan.textContent = affCounts.comsan;
+    if (elAffInd) elAffInd.textContent = affCounts.independent;
+    if (elAffNone) elAffNone.textContent = affCounts.none;
+
+    const elLinks = document.getElementById('count-custom-links');
+    if (elLinks) elLinks.textContent = (chartData.customLinks || []).length;
+  }
+
+  function renderChart() {
+    ensureChartMeta(chartData);
+    if (legendAffDivider) legendAffDivider.classList.toggle('hidden', !showAffiliationView);
+    if (legendAffGroup) legendAffGroup.classList.toggle('hidden', !showAffiliationView);
+
+    // Level 1: President
+    presidentSlot.innerHTML = '';
+    const presTarget = { kind: 'president' };
+    const presCard = createMemberCard(chartData.president, 'size-president', () => {
+      openMemberModal(presTarget);
+    }, presTarget);
+    presCard.id = 'node-president';
+    presidentSlot.appendChild(presCard);
+
+    // Level 2: Executives
+    executivesRow.innerHTML = '';
+    (chartData.executives || []).forEach((exec, execIdx) => {
+      const col = document.createElement('div');
+      col.className = 'exec-column';
+
+      const execTarget = { kind: 'executive', execIdx };
+      const execCard = createMemberCard(exec, 'size-executive', () => {
+        openMemberModal(execTarget);
+      }, execTarget);
+      execCard.dataset.execIdx = String(execIdx);
+      col.appendChild(execCard);
+
+      if (exec.children && exec.children.length > 0) {
+        const subWrap = document.createElement('div');
+        subWrap.className = 'exec-children';
+        exec.children.forEach((sub, subIdx) => {
+          const subTarget = { kind: 'assistant', execIdx, subIdx };
+          const subCard = createMemberCard(sub, 'size-assistant', () => {
+            openMemberModal(subTarget);
+          }, subTarget);
+          subCard.dataset.parentExecIdx = String(execIdx);
+          subWrap.appendChild(subCard);
+        });
+        col.appendChild(subWrap);
+      }
+
+      executivesRow.appendChild(col);
+    });
+
+    // Level 3: Departments
+    departmentsRow.innerHTML = '';
+    const deptCount = Math.max(1, (chartData.departments || []).length);
+    departmentsRow.style.gridTemplateColumns = `repeat(${deptCount}, minmax(0, 1fr))`;
+
+    (chartData.departments || []).forEach((dept, deptIdx) => {
+      const col = document.createElement('div');
+      col.className = 'dept-col';
+
+      const header = document.createElement('div');
+      header.className = 'dept-header';
+      header.dataset.deptIdx = String(deptIdx);
+      header.textContent = dept.name;
+      if (!isExportMode) {
+        header.title = 'คลิกเพื่อแก้ไขชื่อฝ่าย เพิ่มตำแหน่ง หรือสลับลำดับ';
+        header.addEventListener('click', () => openDeptModal(deptIdx));
+      }
+      col.appendChild(header);
+
+      const membersWrap = document.createElement('div');
+      membersWrap.className = 'dept-members';
+      (dept.members || []).forEach((mem, memIdx) => {
+        const memTarget = { kind: 'deptMember', deptIdx, memIdx };
+        const memCard = createMemberCard(mem, 'size-dept', () => {
+          openMemberModal(memTarget);
+        }, memTarget, dept.name);
+        membersWrap.appendChild(memCard);
+      });
+      col.appendChild(membersWrap);
+
+      if (!isExportMode) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'dept-add-btn';
+        addBtn.textContent = '+ เพิ่มตำแหน่ง';
+        addBtn.addEventListener('click', () => addMemberToDepartment(deptIdx));
+        col.appendChild(addBtn);
+      }
+
+      departmentsRow.appendChild(col);
+    });
+
+    updateSummaryCounts();
+    requestAnimationFrame(drawConnectors);
+  }
+
+  function getRelativeRect(el) {
+    const stageRect = chartStage.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const scale = isExportMode ? 1 : currentZoom;
+    return {
+      left: (r.left - stageRect.left) / scale,
+      right: (r.right - stageRect.left) / scale,
+      top: (r.top - stageRect.top) / scale,
+      bottom: (r.bottom - stageRect.top) / scale,
+      width: r.width / scale,
+      height: r.height / scale,
+      cx: (r.left - stageRect.left + r.width / 2) / scale,
+      cy: (r.top - stageRect.top + r.height / 2) / scale
+    };
+  }
+
+  function drawConnectors() {
+    const w = chartStage.offsetWidth;
+    const h = chartStage.offsetHeight;
+    connectorLayer.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    connectorLayer.setAttribute('width', w);
+    connectorLayer.setAttribute('height', h);
+
+    const hiddenSet = new Set(chartData.hiddenStructuralKeys || []);
+    const paths = [];
+    const hits = [];
+    const dots = [];
+
+    const addLine = (x1, y1, x2, y2, stroke = '#7aa7d9', width = 2, structKey = null) => {
+      paths.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" />`);
+      if (structKey && !isExportMode) {
+        hits.push(`<line class="structural-hit" data-struct-key="${structKey}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="transparent" stroke-width="14" stroke-linecap="round" />`);
+      }
+    };
+
+    const addDot = (x, y, fill = '#cbe4ff', r = 3.2) => {
+      dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${fill}" />`);
+    };
+
+    const presEl = document.getElementById('node-president');
+    const execEls = Array.from(executivesRow.querySelectorAll('.member-card.size-executive'));
+    const deptHeaderEls = Array.from(departmentsRow.querySelectorAll('.dept-header'));
+
+    // 1. President -> Executives
+    if (presEl && execEls.length > 0) {
+      const pRect = getRelativeRect(presEl);
+      const visibleExecs = execEls
+        .map((el, i) => ({ rect: getRelativeRect(el), key: `exec:${i}` }))
+        .filter((item) => !hiddenSet.has(item.key));
+
+      if (visibleExecs.length > 0) {
+        const busY = pRect.bottom + (visibleExecs[0].rect.top - pRect.bottom) / 2;
+        addLine(pRect.cx, pRect.bottom, pRect.cx, busY, '#8ab7e8', 2.2);
+        addDot(pRect.cx, busY, '#dceeff', 3.5);
+
+        const xs = [pRect.cx, ...visibleExecs.map((v) => v.rect.cx)];
+        addLine(Math.min(...xs), busY, Math.max(...xs), busY, '#8ab7e8', 2.2);
+
+        visibleExecs.forEach(({ rect: er, key }) => {
+          addLine(er.cx, busY, er.cx, er.top, '#8ab7e8', 2.2, key);
+          addDot(er.cx, er.top, '#dceeff', 3);
+        });
+      }
+    }
+
+    // 2. Executives -> Assistants (L-shape from bottom-left of exec into left side of assistant)
+    execEls.forEach((exEl) => {
+      const exIdx = exEl.dataset.execIdx;
+      const subEls = Array.from(executivesRow.querySelectorAll(`.member-card.size-assistant[data-parent-exec-idx="${exIdx}"]`))
+        .filter((subEl) => !hiddenSet.has(`sub:${subEl.dataset.memberId}`));
+      if (subEls.length === 0) return;
+
+      const exRect = getRelativeRect(exEl);
+      const isInviting = exEl.classList.contains('status-inviting');
+      const strokeColor = isInviting ? '#5eead4' : '#8ab7e8';
+      const stemX = exRect.left + 16;
+
+      const lastSubRect = getRelativeRect(subEls[subEls.length - 1]);
+      addLine(stemX, exRect.bottom, stemX, lastSubRect.cy, strokeColor, 2);
+
+      subEls.forEach((subEl) => {
+        const sr = getRelativeRect(subEl);
+        const key = `sub:${subEl.dataset.memberId}`;
+        addLine(stemX, sr.cy, sr.left, sr.cy, strokeColor, 2, key);
+        addDot(sr.left, sr.cy, strokeColor, 3.2);
+      });
+    });
+
+    // 3. Center Executive -> Departments (Golden-tinted bus line)
+    if (execEls.length > 0 && deptHeaderEls.length > 0) {
+      const centerIdx = Math.floor(execEls.length / 2);
+      const centerExecRect = getRelativeRect(execEls[centerIdx]);
+      const visibleDepts = deptHeaderEls
+        .map((el, i) => ({ rect: getRelativeRect(el), key: `dept:${i}` }))
+        .filter((item) => !hiddenSet.has(item.key));
+
+      if (visibleDepts.length > 0) {
+        const deptBusY = visibleDepts[0].rect.top - 22;
+        addLine(centerExecRect.cx, centerExecRect.bottom, centerExecRect.cx, deptBusY, '#d6b36a', 2.2);
+        addDot(centerExecRect.cx, deptBusY, '#f7dc88', 3.5);
+
+        const xs = [centerExecRect.cx, ...visibleDepts.map((v) => v.rect.cx)];
+        addLine(Math.min(...xs), deptBusY, Math.max(...xs), deptBusY, '#d6b36a', 2.2);
+
+        visibleDepts.forEach(({ rect: dr, key }) => {
+          addLine(dr.cx, deptBusY, dr.cx, dr.top, '#d6b36a', 2, key);
+          addDot(dr.cx, dr.top, '#f7dc88', 2.8);
+        });
+      }
+    }
+
+    connectorLayer.innerHTML = paths.join('') + dots.join('') + hits.join('');
+    drawCustomLinks(w, h);
+  }
+
+  function escapeXml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function drawCustomLinks(w, h) {
+    if (!customLinksLayer) return;
+    customLinksLayer.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    customLinksLayer.setAttribute('width', w);
+    customLinksLayer.setAttribute('height', h);
+
+    if (!showCustomLinks || !chartData.customLinks || chartData.customLinks.length === 0) {
+      customLinksLayer.innerHTML = '';
+      return;
+    }
+
+    const parts = [];
+    chartData.customLinks.forEach((link, idx) => {
+      const fromEl = chartStage.querySelector(`.member-card[data-member-id="${link.fromId}"]`);
+      const toEl = chartStage.querySelector(`.member-card[data-member-id="${link.toId}"]`);
+      if (!fromEl || !toEl) return;
+
+      const r1 = getRelativeRect(fromEl);
+      const r2 = getRelativeRect(toEl);
+      const x1 = r1.cx;
+      const y1 = r1.cy;
+      const x2 = r2.cx;
+      const y2 = r2.cy;
+
+      // Quadratic Bezier curve with gentle perpendicular bend
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const dist = Math.hypot(dx, dy) || 1;
+      const bendSign = idx % 2 === 0 ? -1 : 1;
+      const bend = Math.min(Math.max(dist * 0.16, 32), 110) * bendSign;
+      const mx = (x1 + x2) / 2 - (dy / dist) * bend;
+      const my = (y1 + y2) / 2 + (dx / dist) * bend;
+
+      const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      const color = link.color || '#facc15';
+      const dashAttr = link.style === 'solid' ? '' : 'stroke-dasharray="8 6"';
+
+      // Glow under-stroke + crisp main path + endpoints
+      parts.push(`<path d="${d}" fill="none" stroke="${color}" stroke-opacity="0.28" stroke-width="6" stroke-linecap="round" />`);
+      parts.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2.6" ${dashAttr} stroke-linecap="round" />`);
+      parts.push(`<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="4.5" fill="${color}" stroke="#041226" stroke-width="1.5" />`);
+      parts.push(`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4.5" fill="${color}" stroke="#041226" stroke-width="1.5" />`);
+
+      // Invisible clickable hit path
+      if (!isExportMode) {
+        parts.push(`<path class="custom-link-hit" data-link-id="${link.id}" d="${d}" fill="none" stroke="transparent" stroke-width="16" />`);
+      }
+
+      // Midpoint label pill (point on quadratic bezier at t=0.5)
+      if (link.label && link.label.trim()) {
+        const lx = 0.25 * x1 + 0.5 * mx + 0.25 * x2;
+        const ly = 0.25 * y1 + 0.5 * my + 0.25 * y2;
+        const text = link.label.trim();
+        const boxW = Math.max(54, text.length * 7.8 + 20);
+        const boxH = 22;
+        parts.push(`
+          <g class="custom-link-label-group" data-link-id="${link.id}">
+            <rect x="${(lx - boxW / 2).toFixed(1)}" y="${(ly - boxH / 2).toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH}" rx="11" fill="#071934" stroke="${color}" stroke-width="1.5" />
+            <text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="600" font-family="Prompt, Noto Sans Thai, sans-serif">${escapeXml(text)}</text>
+          </g>
+        `);
+      }
+    });
+
+    customLinksLayer.innerHTML = parts.join('');
+  }
+
+  // ===================== ZOOM / FIT =====================
+  function applyZoom(scale) {
+    currentZoom = Math.min(Math.max(scale, 0.45), 1.5);
+    zoomWrapper.style.transform = `scale(${currentZoom})`;
+    // Adjust wrapper box height/width so scrollbars behave cleanly
+    const stageH = chartStage.offsetHeight;
+    const stageW = chartStage.offsetWidth;
+    zoomWrapper.style.width = `${stageW}px`;
+    zoomWrapper.style.height = `${stageH * currentZoom}px`;
+    if (zoomFitBtn) {
+      zoomFitBtn.textContent = isFitMode ? 'พอดีจอ' : `${Math.round(currentZoom * 100)}%`;
+    }
+  }
+
+  function fitToViewport() {
+    if (isExportMode) return;
+    isFitMode = true;
+    const availW = viewport.clientWidth - 40;
+    const availH = viewport.clientHeight - 40;
+    const stageW = 1920;
+    const stageH = Math.max(1080, chartStage.offsetHeight);
+    const scale = Math.min(availW / stageW, availH / stageH, 1);
+    applyZoom(scale);
+  }
+
+  // ===================== MEMBER MODAL =====================
+  function getTargetMember(target) {
+    if (!target) return null;
+    if (target.kind === 'president') return chartData.president;
+    if (target.kind === 'executive') return chartData.executives[target.execIdx];
+    if (target.kind === 'assistant') return chartData.executives[target.execIdx].children[target.subIdx];
+    if (target.kind === 'deptMember') return chartData.departments[target.deptIdx].members[target.memIdx];
+    return null;
+  }
+
+  function setModalStatus(status) {
+    selectedModalStatus = status;
+    document.querySelectorAll('#status-selector .status-opt').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.status === status);
+    });
+    if (status === 'vacant') {
+      personFields.classList.add('hidden');
+      vacantFields.classList.remove('hidden');
+    } else {
+      personFields.classList.remove('hidden');
+      vacantFields.classList.add('hidden');
+    }
+  }
+
+  function setModalAffiliation(aff) {
+    selectedModalAffiliation = aff || '';
+    document.querySelectorAll('#aff-selector .aff-opt').forEach((btn) => {
+      btn.classList.toggle('selected', (btn.dataset.aff || '') === selectedModalAffiliation);
+    });
+  }
+
+  function openMemberModal(target) {
+    editingTarget = target;
+    const member = getTargetMember(target);
+    if (!member) return;
+
+    memberModalTitle.textContent = 'แก้ไขข้อมูลตำแหน่ง';
+    if (target.kind === 'president') {
+      memberModalContext.textContent = 'ระดับสูงสุด • นายกสโมสรนักศึกษา';
+    } else if (target.kind === 'executive') {
+      memberModalContext.textContent = 'คณะกรรมการบริหารหลัก';
+    } else if (target.kind === 'assistant') {
+      const parent = chartData.executives[target.execIdx];
+      memberModalContext.textContent = `ตำแหน่งผู้ช่วยภายใต้: ${parent.position}`;
+    } else if (target.kind === 'deptMember') {
+      const dept = chartData.departments[target.deptIdx];
+      memberModalContext.textContent = `สังกัด: ${dept.name}`;
+    }
+
+    inputPosition.value = member.position || '';
+    inputName.value = member.name || '';
+    inputMajor.value = member.major || '';
+    inputYear.value = member.year || '';
+    inputVacantNote.value = member.vacantNote || 'รอเปิดรับสมัคร / สรรหา';
+    inputVacantBadge.value = member.vacantBadge || '';
+    setModalStatus(member.status || 'confirmed');
+    setModalAffiliation(member.affiliation || '');
+
+    pendingPhotoDataUrl = member.photo || '';
+    renderPhotoPreview(pendingPhotoDataUrl);
+    const c = member.contact || {};
+    inputContactPhone.value = c.phone || '';
+    inputContactLine.value = c.line || '';
+    inputContactIg.value = c.ig || '';
+    inputContactFb.value = c.fb || '';
+    inputContactNote.value = c.note || '';
+
+    // Show/hide extra controls
+    btnAddSubExec.classList.toggle('hidden', target.kind !== 'executive');
+    const canDelete = target.kind === 'assistant' || target.kind === 'deptMember';
+    btnDeleteMember.classList.toggle('hidden', !canDelete);
+
+    memberModal.classList.remove('hidden');
+    if (member.status !== 'vacant') {
+      setTimeout(() => inputName.focus(), 40);
+    }
+  }
+
+  function closeMemberModal() {
+    memberModal.classList.add('hidden');
+    editingTarget = null;
+  }
+
+  // ===================== CONTACT QUICK VIEWER =====================
+  function openContactModal(target) {
+    viewingContactTarget = target;
+    const member = getTargetMember(target);
+    if (!member) return;
+
+    const displayName = member.name && member.name.trim() ? member.name.trim() : '(ยังไม่ระบุชื่อ)';
+    contactViewName.textContent = displayName;
+    const subParts = [member.position || ''];
+    const meta = formatMeta(member);
+    if (meta) subParts.push(meta);
+    if (member.affiliation && AFFILIATION_LABELS[member.affiliation]) {
+      subParts.push(`สังกัด: ${AFFILIATION_LABELS[member.affiliation]}`);
+    }
+    contactViewSub.textContent = subParts.filter(Boolean).join(' • ');
+
+    if (member.photo) {
+      contactViewAvatar.innerHTML = `<img src="${member.photo}" alt="${displayName}" />`;
+    } else {
+      contactViewAvatar.textContent = displayName.slice(0, 1);
+    }
+
+    const c = member.contact || {};
+    const fields = [
+      { label: 'เบอร์โทรศัพท์', val: c.phone },
+      { label: 'LINE ID', val: c.line },
+      { label: 'Instagram', val: c.ig },
+      { label: 'Facebook', val: c.fb },
+      { label: 'หมายเหตุ / อื่นๆ', val: c.note }
+    ].filter((f) => f.val && f.val.trim());
+
+    contactViewList.innerHTML = '';
+    if (fields.length === 0) {
+      contactViewList.innerHTML = '<div class="empty-state-msg">ยังไม่ได้เพิ่มข้อมูลการติดต่อ</div>';
+    } else {
+      fields.forEach((f) => {
+        const row = document.createElement('div');
+        row.className = 'contact-row-item';
+        const left = document.createElement('div');
+        left.innerHTML = `<div class="contact-row-label">${f.label}</div><div class="contact-row-val"></div>`;
+        left.querySelector('.contact-row-val').textContent = f.val.trim();
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-mini-btn';
+        copyBtn.textContent = 'คัดลอก';
+        copyBtn.addEventListener('click', () => {
+          navigator.clipboard.writeText(f.val.trim()).then(() => {
+            showToast(`คัดลอก ${f.label} แล้ว`);
+          }).catch(() => {});
+        });
+        row.appendChild(left);
+        row.appendChild(copyBtn);
+        contactViewList.appendChild(row);
+      });
+    }
+
+    contactModal.classList.remove('hidden');
+  }
+
+  function closeContactModal() {
+    contactModal.classList.add('hidden');
+    viewingContactTarget = null;
+  }
+
+  // ===================== RELATIONSHIP LINK MODE & MODALS =====================
+  function setLinkMode(active) {
+    isLinkMode = active;
+    linkSourceId = null;
+    document.body.classList.toggle('link-mode-active', active);
+    if (btnLinkMode) btnLinkMode.classList.toggle('active', active);
+    if (linkModeBanner) linkModeBanner.classList.toggle('hidden', !active);
+    if (linkModeText) {
+      linkModeText.textContent = 'โหมดจัดการเส้นความสัมพันธ์: คลิกการ์ดต้นทาง → คลิกการ์ดปลายทางเพื่อเชื่อมเส้น (หรือคลิกที่เส้นที่มีอยู่เพื่อลบ)';
+    }
+    if (active && !showCustomLinks) {
+      showCustomLinks = true;
+      if (btnToggleLinksView) btnToggleLinksView.classList.add('active');
+    }
+    renderChart();
+  }
+
+  function handleLinkCardClick(memberId) {
+    if (!linkSourceId) {
+      linkSourceId = memberId;
+      const info = findMemberById(memberId);
+      if (linkModeText) {
+        linkModeText.textContent = `เลือกต้นทางแล้ว: "${info ? info.label : memberId}" → คลิกการ์ดปลายทางเพื่อสร้างเส้นเชื่อม`;
+      }
+      renderChart();
+      return;
+    }
+
+    if (linkSourceId === memberId) {
+      linkSourceId = null;
+      if (linkModeText) {
+        linkModeText.textContent = 'โหมดจัดการเส้นความสัมพันธ์: คลิกการ์ดต้นทาง → คลิกการ์ดปลายทางเพื่อเชื่อมเส้น (หรือคลิกที่เส้นที่มีอยู่เพื่อลบ)';
+      }
+      renderChart();
+      return;
+    }
+
+    const fromId = linkSourceId;
+    const toId = memberId;
+    linkSourceId = null;
+    renderChart();
+    openLinkModal(null, { fromId, toId });
+  }
+
+  function setLinkModalColor(color) {
+    selectedLinkColor = color;
+    document.querySelectorAll('#link-color-picker .color-swatch').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.color === color);
+    });
+  }
+
+  function setLinkModalStyle(style) {
+    selectedLinkStyle = style;
+    document.querySelectorAll('#link-style-picker .style-opt').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.style === style);
+    });
+  }
+
+  function openLinkModal(linkId, pair = null) {
+    editingLinkId = linkId;
+    pendingLinkPair = pair;
+
+    if (linkId) {
+      const existing = (chartData.customLinks || []).find((l) => l.id === linkId);
+      if (!existing) return;
+      const a = findMemberById(existing.fromId);
+      const b = findMemberById(existing.toId);
+      linkModalTitle.textContent = 'แก้ไขเส้นความสัมพันธ์';
+      linkModalPair.textContent = `${a ? a.label : existing.fromId} ⇄ ${b ? b.label : existing.toId}`;
+      inputLinkLabel.value = existing.label || '';
+      setLinkModalColor(existing.color || '#facc15');
+      setLinkModalStyle(existing.style || 'dashed');
+      btnDeleteLink.classList.remove('hidden');
+    } else if (pair) {
+      const a = findMemberById(pair.fromId);
+      const b = findMemberById(pair.toId);
+      linkModalTitle.textContent = 'สร้างเส้นความสัมพันธ์ใหม่';
+      linkModalPair.textContent = `${a ? a.label : pair.fromId} ⇄ ${b ? b.label : pair.toId}`;
+      inputLinkLabel.value = '';
+      setLinkModalColor('#facc15');
+      setLinkModalStyle('dashed');
+      btnDeleteLink.classList.add('hidden');
+    }
+
+    linkModal.classList.remove('hidden');
+    setTimeout(() => inputLinkLabel.focus(), 40);
+  }
+
+  function closeLinkModal() {
+    linkModal.classList.add('hidden');
+    editingLinkId = null;
+    pendingLinkPair = null;
+  }
+
+  function renderManageLinksModal() {
+    ensureChartMeta(chartData);
+    manageLinksList.innerHTML = '';
+
+    if (chartData.customLinks.length === 0) {
+      manageLinksList.innerHTML = '<div class="empty-state-msg">ยังไม่มีเส้นความสัมพันธ์ที่เพิ่มเอง — กดปุ่ม "+ ลากเส้นเชื่อมใหม่" เพื่อเชื่อมการ์ด 2 ใบได้เลย</div>';
+    } else {
+      chartData.customLinks.forEach((link) => {
+        const a = findMemberById(link.fromId);
+        const b = findMemberById(link.toId);
+        const item = document.createElement('div');
+        item.className = 'manage-link-item';
+
+        const info = document.createElement('div');
+        info.className = 'manage-link-info';
+        info.innerHTML = `<span class="manage-link-dot" style="background:${link.color || '#facc15'}"></span><div><div class="manage-link-title"></div><div class="manage-link-sub"></div></div>`;
+        info.querySelector('.manage-link-title').textContent = `${a ? a.label : link.fromId} ⇄ ${b ? b.label : link.toId}`;
+        info.querySelector('.manage-link-sub').textContent = `${link.label || 'ไม่มีคำอธิบาย'} • ${link.style === 'solid' ? 'เส้นทึบ' : 'เส้นประ'}`;
+
+        const actions = document.createElement('div');
+        actions.className = 'manage-link-actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn-ghost btn-sm';
+        editBtn.textContent = 'แก้ไข';
+        editBtn.addEventListener('click', () => {
+          closeManageLinksModal();
+          openLinkModal(link.id);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-danger btn-sm';
+        delBtn.textContent = 'ลบ';
+        delBtn.addEventListener('click', async () => {
+          chartData.customLinks = chartData.customLinks.filter((l) => l.id !== link.id);
+          renderChart();
+          renderManageLinksModal();
+          await persistData();
+        });
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+        item.appendChild(info);
+        item.appendChild(actions);
+        manageLinksList.appendChild(item);
+      });
+    }
+
+    const hiddenCount = chartData.hiddenStructuralKeys.length;
+    hiddenStructuralBar.classList.toggle('hidden', hiddenCount === 0);
+    hiddenStructuralText.textContent = `ซ่อนเส้นโครงสร้างไว้ ${hiddenCount} เส้น`;
+  }
+
+  function openManageLinksModal() {
+    renderManageLinksModal();
+    manageLinksModal.classList.remove('hidden');
+  }
+
+  function closeManageLinksModal() {
+    manageLinksModal.classList.add('hidden');
+  }
+
+  // ===================== DEPT MODAL =====================
+  function openDeptModal(deptIdx) {
+    editingDeptIdx = deptIdx;
+    if (deptIdx === null) {
+      deptModalTitle.textContent = 'เพิ่มฝ่ายใหม่';
+      inputDeptName.value = '';
+      deptExistingActions.classList.add('hidden');
+      btnDeleteDept.classList.add('hidden');
+    } else {
+      const dept = chartData.departments[deptIdx];
+      deptModalTitle.textContent = 'จัดการฝ่าย';
+      inputDeptName.value = dept.name;
+      deptExistingActions.classList.remove('hidden');
+      btnDeleteDept.classList.remove('hidden');
+    }
+    deptModal.classList.remove('hidden');
+    setTimeout(() => inputDeptName.focus(), 40);
+  }
+
+  function closeDeptModal() {
+    deptModal.classList.add('hidden');
+    editingDeptIdx = null;
+  }
+
+  function addMemberToDepartment(deptIdx) {
+    const dept = chartData.departments[deptIdx];
+    const newMember = {
+      id: uid('mem'),
+      position: dept.members.length === 0 ? 'ประธานฝ่าย' : 'รองประธานฝ่าย',
+      name: '',
+      major: '',
+      year: '',
+      status: 'vacant',
+      vacantNote: 'รอเปิดรับสมัคร / สรรหา'
+    };
+    dept.members.push(newMember);
+    renderChart();
+    persistData(true);
+    openMemberModal({ kind: 'deptMember', deptIdx, memIdx: dept.members.length - 1 });
+  }
+
+  // ===================== HEADER MODAL =====================
+  function openHeaderModal() {
+    inputChartTitle.value = chartData.title || '';
+    inputChartSubtitle.value = chartData.subtitle || '';
+    headerModal.classList.remove('hidden');
+    setTimeout(() => inputChartTitle.focus(), 40);
+  }
+
+  function closeHeaderModal() {
+    headerModal.classList.add('hidden');
+  }
+
+  // ===================== EVENT BINDINGS =====================
+  function bindEvents() {
+    // Status summary filter pills
+    document.querySelectorAll('#status-summary .stat-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        activeFilter = activeFilter === filter ? null : filter;
+        document.querySelectorAll('#status-summary .stat-pill').forEach((b) => {
+          b.classList.toggle('active', b.dataset.filter === activeFilter);
+        });
+        renderChart();
+      });
+    });
+
+    // Search
+    searchInput.addEventListener('input', () => {
+      searchQuery = searchInput.value.trim();
+      searchClear.classList.toggle('hidden', !searchQuery);
+      renderChart();
+    });
+    searchClear.addEventListener('click', () => {
+      searchInput.value = '';
+      searchQuery = '';
+      searchClear.classList.add('hidden');
+      renderChart();
+    });
+
+    // Zoom controls
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      isFitMode = false;
+      applyZoom(currentZoom - 0.1);
+    });
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      isFitMode = false;
+      applyZoom(currentZoom + 0.1);
+    });
+    zoomFitBtn.addEventListener('click', fitToViewport);
+
+    // Affiliation filter pills
+    document.querySelectorAll('#aff-filter-pills .aff-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const aff = btn.dataset.aff;
+        activeAffFilter = activeAffFilter === aff && aff !== 'all' ? 'all' : aff;
+        document.querySelectorAll('#aff-filter-pills .aff-pill').forEach((b) => {
+          b.classList.toggle('active', b.dataset.aff === activeAffFilter);
+        });
+        renderChart();
+      });
+    });
+
+    // Toggle affiliation view (show/hide badges on cards)
+    if (btnToggleAffView) {
+      btnToggleAffView.addEventListener('click', () => {
+        showAffiliationView = !showAffiliationView;
+        btnToggleAffView.classList.toggle('active', showAffiliationView);
+        renderChart();
+      });
+    }
+
+    // Toggle custom links view
+    if (btnToggleLinksView) {
+      btnToggleLinksView.addEventListener('click', () => {
+        showCustomLinks = !showCustomLinks;
+        btnToggleLinksView.classList.toggle('active', showCustomLinks);
+        renderChart();
+      });
+    }
+
+    // Toggle photos view
+    if (btnTogglePhotoView) {
+      btnTogglePhotoView.addEventListener('click', () => {
+        showPhotos = !showPhotos;
+        btnTogglePhotoView.classList.toggle('active', showPhotos);
+        renderChart();
+      });
+    }
+
+    // Link Mode button & banner exit
+    if (btnLinkMode) {
+      btnLinkMode.addEventListener('click', () => setLinkMode(!isLinkMode));
+    }
+    const btnExitLinkMode = document.getElementById('btn-exit-link-mode');
+    if (btnExitLinkMode) {
+      btnExitLinkMode.addEventListener('click', () => setLinkMode(false));
+    }
+    if (btnManageLinks) {
+      btnManageLinks.addEventListener('click', openManageLinksModal);
+    }
+
+    // Click on structural lines in link mode to hide/remove them
+    connectorLayer.addEventListener('click', async (e) => {
+      if (!isLinkMode) return;
+      const target = e.target.closest('.structural-hit');
+      if (!target) return;
+      const key = target.dataset.structKey;
+      if (!key) return;
+      ensureChartMeta(chartData);
+      if (!chartData.hiddenStructuralKeys.includes(key)) {
+        chartData.hiddenStructuralKeys.push(key);
+        renderChart();
+        await persistData(true);
+        showToast('ซ่อนเส้นโครงสร้างแล้ว (กู้คืนได้ใน "จัดการเส้น")');
+      }
+    });
+
+    // Click on custom link line or label pill to edit/delete
+    if (customLinksLayer) {
+      customLinksLayer.addEventListener('click', (e) => {
+        const hit = e.target.closest('[data-link-id]');
+        if (!hit) return;
+        const linkId = hit.dataset.linkId;
+        if (linkId) openLinkModal(linkId);
+      });
+    }
+
+    // Photo upload handlers
+    if (btnPickPhoto && inputPhotoFile) {
+      btnPickPhoto.addEventListener('click', () => inputPhotoFile.click());
+      inputPhotoFile.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          pendingPhotoDataUrl = await resizeImageToDataUrl(file, 256);
+          renderPhotoPreview(pendingPhotoDataUrl);
+          showToast('อัปโหลดรูปภาพแล้ว (กด "บันทึก" เพื่อยืนยัน)');
+        } catch (err) {
+          showToast(err.message || 'ไม่สามารถอ่านไฟล์รูปภาพได้');
+        }
+        inputPhotoFile.value = '';
+      });
+    }
+    if (btnRemovePhoto) {
+      btnRemovePhoto.addEventListener('click', () => {
+        pendingPhotoDataUrl = '';
+        renderPhotoPreview('');
+      });
+    }
+
+    // Contact quick viewer buttons
+    document.getElementById('contact-modal-close').addEventListener('click', closeContactModal);
+    document.getElementById('btn-contact-close').addEventListener('click', closeContactModal);
+    document.getElementById('btn-contact-to-edit').addEventListener('click', () => {
+      const target = viewingContactTarget;
+      closeContactModal();
+      if (target) openMemberModal(target);
+    });
+    contactModal.addEventListener('click', (e) => {
+      if (e.target === contactModal) closeContactModal();
+    });
+
+    // Link modal events
+    document.querySelectorAll('#link-color-picker .color-swatch').forEach((btn) => {
+      btn.addEventListener('click', () => setLinkModalColor(btn.dataset.color));
+    });
+    document.querySelectorAll('#link-style-picker .style-opt').forEach((btn) => {
+      btn.addEventListener('click', () => setLinkModalStyle(btn.dataset.style));
+    });
+    linkForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      ensureChartMeta(chartData);
+      const label = inputLinkLabel.value.trim();
+
+      if (editingLinkId) {
+        const existing = chartData.customLinks.find((l) => l.id === editingLinkId);
+        if (existing) {
+          existing.label = label;
+          existing.color = selectedLinkColor;
+          existing.style = selectedLinkStyle;
+        }
+      } else if (pendingLinkPair) {
+        chartData.customLinks.push({
+          id: uid('link'),
+          fromId: pendingLinkPair.fromId,
+          toId: pendingLinkPair.toId,
+          color: selectedLinkColor,
+          style: selectedLinkStyle,
+          label
+        });
+      }
+
+      closeLinkModal();
+      renderChart();
+      await persistData();
+    });
+
+    btnDeleteLink.addEventListener('click', async () => {
+      if (!editingLinkId) return;
+      chartData.customLinks = (chartData.customLinks || []).filter((l) => l.id !== editingLinkId);
+      closeLinkModal();
+      renderChart();
+      await persistData();
+    });
+    document.getElementById('link-modal-close').addEventListener('click', closeLinkModal);
+    document.getElementById('btn-cancel-link').addEventListener('click', closeLinkModal);
+    linkModal.addEventListener('click', (e) => {
+      if (e.target === linkModal) closeLinkModal();
+    });
+
+    // Manage Links modal events
+    document.getElementById('manage-links-close').addEventListener('click', closeManageLinksModal);
+    document.getElementById('btn-manage-links-done').addEventListener('click', closeManageLinksModal);
+    document.getElementById('btn-start-add-link').addEventListener('click', () => {
+      closeManageLinksModal();
+      setLinkMode(true);
+    });
+    document.getElementById('btn-restore-structural').addEventListener('click', async () => {
+      chartData.hiddenStructuralKeys = [];
+      renderChart();
+      renderManageLinksModal();
+      await persistData();
+      showToast('กู้คืนเส้นโครงสร้างทั้งหมดแล้ว');
+    });
+    manageLinksModal.addEventListener('click', (e) => {
+      if (e.target === manageLinksModal) closeManageLinksModal();
+    });
+
+    // Add dept
+    document.getElementById('btn-add-dept').addEventListener('click', () => openDeptModal(null));
+
+    // Export PNG (Electron native capture OR iPad/Web html-to-image fallback)
+    document.getElementById('btn-export-png').addEventListener('click', async () => {
+      if (window.smoAPI && window.smoAPI.exportPNG) {
+        showToast('กำลังสร้างไฟล์ภาพ PNG ความละเอียดสูง...', 4000);
+        const res = await window.smoAPI.exportPNG({
+          data: chartData,
+          showAffiliationView,
+          showCustomLinks,
+          showPhotos,
+          width: 1920,
+          height: Math.max(1080, chartStage.offsetHeight)
+        });
+        if (res && res.ok) {
+          showToast(`บันทึกภาพสำเร็จ (${res.width}×${res.height} px)`, 3500);
+        } else if (res && !res.canceled) {
+          showToast(`เกิดข้อผิดพลาด: ${res.error || 'ไม่สามารถบันทึกภาพได้'}`, 4000);
+        }
+        return;
+      }
+
+      // iPad / Capacitor / Browser PNG Export via bundled html-to-image
+      if (window.htmlToImage && typeof window.htmlToImage.toBlob === 'function') {
+        showToast('กำลังสร้างไฟล์ภาพ PNG สำหรับ iPad...', 4000);
+        const prevTransform = zoomWrapper.style.transform;
+        const prevW = zoomWrapper.style.width;
+        const prevH = zoomWrapper.style.height;
+        const prevFilter = activeFilter;
+        const prevAffFilter = activeAffFilter;
+        const prevSearch = searchQuery;
+        try {
+          activeFilter = null;
+          activeAffFilter = 'all';
+          searchQuery = '';
+          document.body.classList.add('export-mode');
+          zoomWrapper.style.transform = 'none';
+          zoomWrapper.style.width = '1920px';
+          zoomWrapper.style.height = 'auto';
+          renderChart();
+          drawConnectors();
+          await new Promise((r) => setTimeout(r, 150));
+
+          const blob = await window.htmlToImage.toBlob(chartStage, {
+            width: 1920,
+            height: Math.max(1080, chartStage.scrollHeight),
+            pixelRatio: 2,
+            backgroundColor: '#041226'
+          });
+          if (!blob) throw new Error('สร้างไฟล์ภาพไม่สำเร็จ');
+
+          const filename = `แผนผังทีมเลือกตั้ง-สโมสรนักศึกษา-${new Date().toISOString().slice(0, 10)}.png`;
+          const file = new File([blob], filename, { type: 'image/png' });
+
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: 'แผนผังทีมเลือกตั้ง สโมสรนักศึกษา' });
+            showToast('เปิดหน้าต่างแชร์ / บันทึกภาพแล้ว');
+          } else {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+            showToast('ดาวน์โหลดภาพ PNG เรียบร้อยแล้ว');
+          }
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            showToast(`ไม่สามารถบันทึกภาพได้: ${err.message || err}`, 4000);
+          }
+        } finally {
+          document.body.classList.remove('export-mode');
+          activeFilter = prevFilter;
+          activeAffFilter = prevAffFilter;
+          searchQuery = prevSearch;
+          zoomWrapper.style.transform = prevTransform;
+          zoomWrapper.style.width = prevW;
+          zoomWrapper.style.height = prevH;
+          renderChart();
+          fitToViewport();
+          drawConnectors();
+        }
+      } else {
+        showToast('ไม่พบโมดูลสร้างภาพ PNG');
+      }
+    });
+
+    // Dropdown menu
+    moreMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      moreMenu.classList.toggle('hidden');
+    });
+    document.addEventListener('click', () => moreMenu.classList.add('hidden'));
+
+    // Export JSON (Electron OR iPad/Web Share/Download)
+    document.getElementById('btn-export-json').addEventListener('click', async () => {
+      if (window.smoAPI && window.smoAPI.exportJSON) {
+        const res = await window.smoAPI.exportJSON(chartData);
+        if (res && res.ok) showToast('สำรองไฟล์ข้อมูล JSON เรียบร้อยแล้ว');
+        return;
+      }
+      const filename = `smo-election-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const blob = new Blob([JSON.stringify(chartData, null, 2)], { type: 'application/json' });
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'สำรองข้อมูลแผนผัง' });
+          showToast('แชร์ / บันทึกไฟล์สำรอง JSON แล้ว');
+          return;
+        } catch (_) {}
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast('ดาวน์โหลดไฟล์สำรอง JSON เรียบร้อยแล้ว');
+    });
+
+    // Import JSON (Electron OR iPad/Web file picker)
+    const inputImportJsonFile = document.getElementById('input-import-json-file');
+    if (inputImportJsonFile) {
+      inputImportJsonFile.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (parsed && parsed.president) {
+            chartData = ensureChartMeta(parsed);
+            renderChart();
+            await persistData(true);
+            showToast('นำเข้าข้อมูลแผนผังเรียบร้อยแล้ว');
+          } else {
+            showToast('ไฟล์ JSON ไม่ถูกต้อง');
+          }
+        } catch (_) {
+          showToast('ไม่สามารถอ่านไฟล์ JSON ได้');
+        }
+        inputImportJsonFile.value = '';
+      });
+    }
+
+    document.getElementById('btn-import-json').addEventListener('click', async () => {
+      if (window.smoAPI && window.smoAPI.importJSON) {
+        const res = await window.smoAPI.importJSON();
+        if (res && res.ok && res.data && res.data.president) {
+          chartData = ensureChartMeta(res.data);
+          renderChart();
+          await persistData(true);
+          showToast('นำเข้าข้อมูลแผนผังเรียบร้อยแล้ว');
+        } else if (res && !res.canceled) {
+          showToast('ไฟล์ JSON ไม่ถูกต้อง');
+        }
+        return;
+      }
+      if (inputImportJsonFile) inputImportJsonFile.click();
+    });
+
+    // Reset default
+    document.getElementById('btn-reset-default').addEventListener('click', async () => {
+      const ok = window.confirm('ต้องการรีเซ็ตข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้นตามภาพต้นฉบับใช่หรือไม่?');
+      if (!ok) return;
+      chartData = deepClone(window.DEFAULT_CHART_DATA);
+      renderChart();
+      await persistData(true);
+      showToast('รีเซ็ตข้อมูลเป็นค่าเริ่มต้นแล้ว');
+    });
+
+    // Member Modal status selector
+    document.querySelectorAll('#status-selector .status-opt').forEach((btn) => {
+      btn.addEventListener('click', () => setModalStatus(btn.dataset.status));
+    });
+
+    // Member Modal affiliation selector
+    document.querySelectorAll('#aff-selector .aff-opt').forEach((btn) => {
+      btn.addEventListener('click', () => setModalAffiliation(btn.dataset.aff));
+    });
+
+    // Quick chips for major & year
+    document.querySelectorAll('.quick-chips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const targetId = chip.parentElement.dataset.target;
+        const inp = document.getElementById(targetId);
+        if (inp) {
+          inp.value = chip.dataset.val;
+          inp.focus();
+        }
+      });
+    });
+
+    // Member form submit
+    memberForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const member = getTargetMember(editingTarget);
+      if (!member) return;
+
+      member.position = inputPosition.value.trim() || 'ตำแหน่ง';
+      member.status = selectedModalStatus;
+      if (selectedModalStatus === 'vacant') {
+        member.name = '';
+        member.major = '';
+        member.year = '';
+        member.affiliation = '';
+        member.photo = '';
+        member.contact = {};
+        member.vacantNote = inputVacantNote.value.trim() || 'รอเปิดรับสมัคร / สรรหา';
+        member.vacantBadge = inputVacantBadge.value.trim();
+      } else {
+        member.name = inputName.value.trim();
+        member.major = inputMajor.value.trim();
+        member.year = inputYear.value.trim();
+        member.affiliation = selectedModalAffiliation;
+        member.photo = pendingPhotoDataUrl || '';
+        member.contact = {
+          phone: inputContactPhone.value.trim(),
+          line: inputContactLine.value.trim(),
+          ig: inputContactIg.value.trim(),
+          fb: inputContactFb.value.trim(),
+          note: inputContactNote.value.trim()
+        };
+        member.vacantBadge = '';
+      }
+
+      closeMemberModal();
+      renderChart();
+      await persistData();
+    });
+
+    // Add assistant under executive
+    btnAddSubExec.addEventListener('click', async () => {
+      if (!editingTarget || editingTarget.kind !== 'executive') return;
+      const exec = chartData.executives[editingTarget.execIdx];
+      if (!exec.children) exec.children = [];
+      exec.children.push({
+        id: uid('sub'),
+        position: `ผู้ช่วย${exec.position}`,
+        name: '',
+        major: '',
+        year: '',
+        status: 'vacant',
+        vacantNote: 'รอเปิดรับสมัคร / สรรหา',
+        vacantBadge: ''
+      });
+      const newSubIdx = exec.children.length - 1;
+      const execIdx = editingTarget.execIdx;
+      closeMemberModal();
+      renderChart();
+      await persistData(true);
+      openMemberModal({ kind: 'assistant', execIdx, subIdx: newSubIdx });
+    });
+
+    // Delete member
+    btnDeleteMember.addEventListener('click', async () => {
+      if (!editingTarget) return;
+      if (editingTarget.kind === 'assistant') {
+        chartData.executives[editingTarget.execIdx].children.splice(editingTarget.subIdx, 1);
+      } else if (editingTarget.kind === 'deptMember') {
+        chartData.departments[editingTarget.deptIdx].members.splice(editingTarget.memIdx, 1);
+      }
+      closeMemberModal();
+      renderChart();
+      await persistData();
+    });
+
+    document.getElementById('member-modal-close').addEventListener('click', closeMemberModal);
+    document.getElementById('btn-cancel-member').addEventListener('click', closeMemberModal);
+    memberModal.addEventListener('click', (e) => {
+      if (e.target === memberModal) closeMemberModal();
+    });
+
+    // Dept modal events
+    deptForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = inputDeptName.value.trim();
+      if (!name) return;
+
+      if (editingDeptIdx === null) {
+        chartData.departments.push({
+          id: uid('dept'),
+          name,
+          members: [
+            { id: uid('mem'), position: 'ประธานฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' },
+            { id: uid('mem'), position: 'รองประธานฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' }
+          ]
+        });
+      } else {
+        chartData.departments[editingDeptIdx].name = name;
+      }
+
+      closeDeptModal();
+      renderChart();
+      await persistData();
+    });
+
+    document.getElementById('btn-dept-add-member').addEventListener('click', () => {
+      if (editingDeptIdx === null) return;
+      const idx = editingDeptIdx;
+      closeDeptModal();
+      addMemberToDepartment(idx);
+    });
+
+    document.getElementById('btn-dept-move-left').addEventListener('click', async () => {
+      if (editingDeptIdx === null || editingDeptIdx <= 0) return;
+      const arr = chartData.departments;
+      [arr[editingDeptIdx - 1], arr[editingDeptIdx]] = [arr[editingDeptIdx], arr[editingDeptIdx - 1]];
+      editingDeptIdx--;
+      renderChart();
+      await persistData(true);
+    });
+
+    document.getElementById('btn-dept-move-right').addEventListener('click', async () => {
+      if (editingDeptIdx === null || editingDeptIdx >= chartData.departments.length - 1) return;
+      const arr = chartData.departments;
+      [arr[editingDeptIdx + 1], arr[editingDeptIdx]] = [arr[editingDeptIdx], arr[editingDeptIdx + 1]];
+      editingDeptIdx++;
+      renderChart();
+      await persistData(true);
+    });
+
+    btnDeleteDept.addEventListener('click', async () => {
+      if (editingDeptIdx === null) return;
+      const dept = chartData.departments[editingDeptIdx];
+      const ok = window.confirm(`ต้องการลบ "${dept.name}" และตำแหน่งทั้งหมดในฝ่ายนี้ใช่หรือไม่?`);
+      if (!ok) return;
+      chartData.departments.splice(editingDeptIdx, 1);
+      closeDeptModal();
+      renderChart();
+      await persistData();
+    });
+
+    document.getElementById('dept-modal-close').addEventListener('click', closeDeptModal);
+    document.getElementById('btn-cancel-dept').addEventListener('click', closeDeptModal);
+    deptModal.addEventListener('click', (e) => {
+      if (e.target === deptModal) closeDeptModal();
+    });
+
+    // Header modal events
+    headerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      chartData.title = inputChartTitle.value.trim();
+      chartData.subtitle = inputChartSubtitle.value.trim();
+      closeHeaderModal();
+      renderChart();
+      await persistData();
+    });
+
+    document.getElementById('header-modal-close').addEventListener('click', closeHeaderModal);
+    document.getElementById('btn-cancel-header').addEventListener('click', closeHeaderModal);
+    headerModal.addEventListener('click', (e) => {
+      if (e.target === headerModal) closeHeaderModal();
+    });
+
+    // Keyboard Escape to close modals or exit link mode
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeMemberModal();
+        closeDeptModal();
+        closeHeaderModal();
+        closeContactModal();
+        closeLinkModal();
+        closeManageLinksModal();
+        moreMenu.classList.add('hidden');
+        if (isLinkMode) setLinkMode(false);
+      }
+    });
+
+    // Resize listener
+    window.addEventListener('resize', () => {
+      if (isFitMode) fitToViewport();
+      requestAnimationFrame(drawConnectors);
+    });
+  }
+
+  // Export mode hooks for Electron offscreen capture
+  window.__renderForExport = (data, opts = {}) => {
+    document.body.classList.add('export-mode');
+    showAffiliationView = opts.showAffiliationView !== undefined ? Boolean(opts.showAffiliationView) : true;
+    showCustomLinks = opts.showCustomLinks !== undefined ? Boolean(opts.showCustomLinks) : true;
+    showPhotos = opts.showPhotos !== undefined ? Boolean(opts.showPhotos) : true;
+    chartData = ensureChartMeta(data);
+    renderChart();
+  };
+
+  window.__redrawConnectors = () => {
+    drawConnectors();
+  };
+
+  // Init
+  async function init() {
+    if (isExportMode) {
+      document.body.classList.add('export-mode');
+      window.__exportReady = (async () => {
+        let payload = null;
+        if (window.smoAPI && window.smoAPI.getExportPayload) {
+          try {
+            payload = await window.smoAPI.getExportPayload();
+          } catch (_) {}
+        }
+        if (payload && payload.data) {
+          showAffiliationView = payload.showAffiliationView !== undefined ? Boolean(payload.showAffiliationView) : true;
+          showCustomLinks = payload.showCustomLinks !== undefined ? Boolean(payload.showCustomLinks) : true;
+          showPhotos = payload.showPhotos !== undefined ? Boolean(payload.showPhotos) : true;
+          chartData = ensureChartMeta(payload.data);
+        } else {
+          chartData = ensureChartMeta(deepClone(window.DEFAULT_CHART_DATA));
+        }
+        renderChart();
+        drawConnectors();
+      })();
+      return;
+    }
+
+    chartData = await loadInitialData();
+    bindEvents();
+    renderChart();
+    fitToViewport();
+    drawConnectors();
+    requestAnimationFrame(() => {
+      fitToViewport();
+      drawConnectors();
+    });
+  }
+
+  init();
+})();

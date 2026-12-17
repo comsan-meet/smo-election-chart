@@ -1,0 +1,54 @@
+{
+  "name": "smo-election-chart",
+  "version": "1.0.0",
+  "description": "แอปจัดทำแผนผังโครงสร้างทีมสมัครรับเลือกตั้ง สโมสรนักศึกษา",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "sync:www": "node sync-www.js",
+    "cap:sync": "node sync-www.js && npx cap sync ios",
+    "build": "node sync-www.js && electron-builder --win portable",
+    "build:dir": "node sync-www.js && electron-builder --win --dir"
+  },
+  "author": "SMO Election Team",
+  "license": "MIT",
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.smo.election.orgchart",
+    "productName": "SMO Election Chart",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "styles.css",
+      "app.js",
+      "default-data.js",
+      "vendor/**/*",
+      "assets/**/*"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "SMO-Election-Chart.exe"
+    }
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "html-to-image": "^1.11.13"
+  }
+}

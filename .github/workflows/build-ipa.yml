@@ -1,0 +1,68 @@
+name: Build iPad IPA (Unsigned)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies (skip Electron binary download)
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm ci
+
+      - name: Sync web assets to www/
+        run: npm run sync:www
+
+      - name: Generate Capacitor iOS project
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Add iPad Photo Library permissions to Info.plist
+        run: |
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'ใช้สำหรับเลือกรูปโปรไฟล์สมาชิกในแผนผัง'" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'ใช้สำหรับบันทึกรูปภาพแผนผัง PNG ลงในคลังรูปภาพ'" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'ใช้สำหรับถ่ายรูปโปรไฟล์สมาชิก'" "$PLIST" || true
+
+      - name: Build unsigned iOS/iPadOS App with Xcode
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package SMO-Election-Chart.ipa
+        run: |
+          mkdir -p ipa_out/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app ipa_out/Payload/
+          cd ipa_out
+          zip -r -y ../SMO-Election-Chart.ipa Payload
+          cd ..
+          ls -lh SMO-Election-Chart.ipa
+
+      - name: Upload SMO-Election-Chart.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMO-Election-Chart-iPad-IPA
+          path: SMO-Election-Chart.ipa
+          retention-days: 30

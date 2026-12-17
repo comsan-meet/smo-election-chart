@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>แผนผังโครงสร้างทีมสมัครรับเลือกตั้ง สโมสรนักศึกษา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Application Toolbar (hidden in PNG export mode) -->
+  <header id="app-toolbar" class="toolbar">
+    <div class="toolbar-left">
+      <div class="app-brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">SMO Chart Editor</span>
+      </div>
+      <div class="status-pills" id="status-summary">
+        <button class="stat-pill confirmed" data-filter="confirmed" title="กรอง: ยืนยันร่วมทีมแล้ว">
+          <span class="dot"></span>
+          <span>ยืนยัน</span>
+          <strong id="count-confirmed">0</strong>
+        </button>
+        <button class="stat-pill inviting" data-filter="inviting" title="กรอง: กำลังทาบทาม">
+          <span class="dot"></span>
+          <span>ทาบทาม</span>
+          <strong id="count-inviting">0</strong>
+        </button>
+        <button class="stat-pill deciding" data-filter="deciding" title="กรอง: กำลังตัดสินใจ">
+          <span class="dot"></span>
+          <span>ตัดสินใจ</span>
+          <strong id="count-deciding">0</strong>
+        </button>
+        <button class="stat-pill vacant" data-filter="vacant" title="กรอง: ตำแหน่งว่าง">
+          <span class="dot"></span>
+          <span>ว่าง</span>
+          <strong id="count-vacant">0</strong>
+        </button>
+      </div>
+    </div>
+
+    <div class="toolbar-center">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M21 21l-4.35-4.35"></path>
+        </svg>
+        <input id="search-input" type="text" placeholder="ค้นหาชื่อ, สาขา, ตำแหน่ง..." autocomplete="off" />
+        <button id="search-clear" class="search-clear hidden" title="ล้างคำค้นหา">×</button>
+      </div>
+    </div>
+
+    <div class="toolbar-right">
+      <div class="zoom-controls">
+        <button id="btn-zoom-out" class="icon-btn" title="ซูมออก">−</button>
+        <button id="btn-zoom-fit" class="zoom-label" title="ปรับขนาดให้พอดีหน้าจอ">พอดีจอ</button>
+        <button id="btn-zoom-in" class="icon-btn" title="ซูมเข้า">+</button>
+      </div>
+      <button id="btn-add-dept" class="tool-btn" title="เพิ่มฝ่ายใหม่">+ เพิ่มฝ่าย</button>
+      <button id="btn-export-png" class="tool-btn primary" title="บันทึกแผนผังเป็นไฟล์รูปภาพ PNG ความละเอียดสูง">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>บันทึกภาพ PNG</span>
+      </button>
+      <div class="dropdown-wrap">
+        <button id="btn-more-menu" class="icon-btn" title="ตัวเลือกเพิ่มเติม (สำรอง/นำเข้าข้อมูล)">⋮</button>
+        <div id="more-menu" class="dropdown-menu hidden">
+          <button id="btn-export-json">สำรองข้อมูล (Export JSON)</button>
+          <button id="btn-import-json">นำเข้าข้อมูล (Import JSON)</button>
+          <div class="dropdown-divider"></div>
+          <button id="btn-reset-default" class="danger-item">รีเซ็ตเป็นข้อมูลเริ่มต้น</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Affiliation View & Filter Sub-bar (hidden in PNG export mode) -->
+  <div id="affiliation-bar" class="sub-toolbar">
+    <div class="sub-toolbar-left">
+      <span class="sub-label">สังกัด / ที่มา:</span>
+      <div class="aff-filter-pills" id="aff-filter-pills">
+        <button class="aff-pill all active" data-aff="all">ทั้งหมด</button>
+        <button class="aff-pill smo" data-aff="smo">
+          <span class="dot"></span><span>สโมสร</span><strong id="count-aff-smo">0</strong>
+        </button>
+        <button class="aff-pill comsan" data-aff="comsan">
+          <span class="dot"></span><span>คมสัน</span><strong id="count-aff-comsan">0</strong>
+        </button>
+        <button class="aff-pill independent" data-aff="independent">
+          <span class="dot"></span><span>อิสระ</span><strong id="count-aff-independent">0</strong>
+        </button>
+        <button class="aff-pill none" data-aff="none">
+          <span class="dot"></span><span>ยังไม่ระบุ</span><strong id="count-aff-none">0</strong>
+        </button>
+      </div>
+    </div>
+    <div class="sub-toolbar-right">
+      <button id="btn-link-mode" class="sub-action-btn" title="คลิกการ์ด 2 ใบเพื่อเชื่อมเส้นความสัมพันธ์ หรือคลิกที่เส้นเพื่อลบ">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+        </svg>
+        <span>เพิ่ม/ลดเส้นเชื่อม</span>
+      </button>
+      <button id="btn-manage-links" class="sub-action-btn" title="ดูรายการเส้นความสัมพันธ์ทั้งหมดหรือลบเส้น">
+        <span>จัดการเส้น</span>
+        <strong id="count-custom-links">0</strong>
+      </button>
+      <button id="btn-toggle-links-view" class="aff-view-toggle active" title="เปิด/ปิดการแสดงเส้นความสัมพันธ์ที่เพิ่มเอง">
+        <span class="toggle-indicator"></span>
+        <span>เส้นเชื่อม</span>
+      </button>
+      <button id="btn-toggle-photo-view" class="aff-view-toggle active" title="เปิด/ปิดการแสดงรูปโปรไฟล์บนการ์ด">
+        <span class="toggle-indicator"></span>
+        <span>รูปภาพ</span>
+      </button>
+      <button id="btn-toggle-aff-view" class="aff-view-toggle active" title="เปิด/ปิดการแสดงป้ายสังกัด (สโมสร / คมสัน / อิสระ) บนการ์ด">
+        <span class="toggle-indicator"></span>
+        <span>ป้ายสังกัด</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Floating Link Mode Helper Banner -->
+  <div id="link-mode-banner" class="link-mode-banner hidden">
+    <span class="pulse-dot"></span>
+    <span id="link-mode-text">โหมดจัดการเส้นความสัมพันธ์: คลิกการ์ดต้นทาง → คลิกการ์ดปลายทางเพื่อเชื่อมเส้น (หรือคลิกที่เส้นที่มีอยู่เพื่อลบ)</span>
+    <button id="btn-exit-link-mode" class="banner-exit-btn">เสร็จสิ้น (Esc)</button>
+  </div>
+
+  <!-- Main Viewport -->
+  <main id="viewport" class="viewport">
+    <div id="zoom-wrapper" class="zoom-wrapper">
+      <!-- Fixed-aspect / High-res Chart Stage -->
+      <div id="chart-stage" class="chart-stage">
+        <!-- Ambient Geometric Network Background -->
+        <svg class="bg-network" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <radialGradient id="glowTL" cx="0%" cy="0%" r="55%">
+              <stop offset="0%" stop-color="#1d6fa5" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#041226" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="glowBR" cx="95%" cy="95%" r="55%">
+              <stop offset="0%" stop-color="#1b5ea8" stop-opacity="0.25" />
+              <stop offset="100%" stop-color="#041226" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="glowCenter" cx="50%" cy="42%" r="45%">
+              <stop offset="0%" stop-color="#164b8a" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#041226" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="1920" height="1080" fill="url(#glowTL)" />
+          <rect width="1920" height="1080" fill="url(#glowBR)" />
+          <rect width="1920" height="1080" fill="url(#glowCenter)" />
+          <!-- Left constellation -->
+          <g stroke="#4b89c8" stroke-opacity="0.18" stroke-width="1">
+            <line x1="60" y1="120" x2="210" y2="60" />
+            <line x1="210" y1="60" x2="340" y2="170" />
+            <line x1="60" y1="120" x2="180" y2="270" />
+            <line x1="180" y1="270" x2="340" y2="170" />
+            <line x1="40" y1="360" x2="180" y2="270" />
+            <line x1="40" y1="360" x2="220" y2="470" />
+            <line x1="120" y1="920" x2="290" y2="840" />
+            <line x1="290" y1="840" x2="410" y2="990" />
+            <line x1="120" y1="920" x2="260" y2="1040" />
+          </g>
+          <!-- Right constellation -->
+          <g stroke="#4b89c8" stroke-opacity="0.18" stroke-width="1">
+            <line x1="1640" y1="90" x2="1810" y2="180" />
+            <line x1="1810" y1="180" x2="1890" y2="40" />
+            <line x1="1640" y1="90" x2="1720" y2="290" />
+            <line x1="1720" y1="290" x2="1810" y2="180" />
+            <line x1="1720" y1="290" x2="1880" y2="370" />
+            <line x1="1580" y1="940" x2="1750" y2="860" />
+            <line x1="1750" y1="860" x2="1880" y2="960" />
+            <line x1="1750" y1="860" x2="1690" y2="1040" />
+          </g>
+          <g fill="#7ec4ff" fill-opacity="0.35">
+            <circle cx="60" cy="120" r="2.5" />
+            <circle cx="210" cy="60" r="3" />
+            <circle cx="340" cy="170" r="2" />
+            <circle cx="180" cy="270" r="3" />
+            <circle cx="1640" cy="90" r="2.5" />
+            <circle cx="1810" cy="180" r="3" />
+            <circle cx="1720" cy="290" r="2.5" />
+            <circle cx="1750" cy="860" r="2.5" />
+            <circle cx="290" cy="840" r="2.5" />
+          </g>
+        </svg>
+
+        <!-- Dynamic Connector Lines Layer -->
+        <svg id="connector-layer" class="connector-layer" aria-hidden="true"></svg>
+        <!-- Interactive Custom Relationship Lines Layer -->
+        <svg id="custom-links-layer" class="custom-links-layer" aria-hidden="true"></svg>
+
+        <!-- Chart Content -->
+        <div class="chart-inner">
+          <!-- Level 1: President -->
+          <div class="level-president" id="president-slot"></div>
+
+          <!-- Level 2: Executives + Assistants -->
+          <div class="level-executives" id="executives-row"></div>
+
+          <!-- Level 3: Departments Grid -->
+          <div class="level-departments" id="departments-row"></div>
+
+          <!-- Bottom Legend -->
+          <div class="legend-bar">
+            <div class="legend-item">
+              <span class="legend-swatch confirmed">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <div class="legend-text">
+                <strong>ยืนยันร่วมทีมแล้ว</strong>
+                <span>(Confirmed)</span>
+              </div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch inviting"></span>
+              <div class="legend-text">
+                <strong>กำลังทาบทาม</strong>
+                <span>(Inviting)</span>
+              </div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch vacant"></span>
+              <div class="legend-text">
+                <strong>ตำแหน่งว่าง / รอเปิดรับสมัคร</strong>
+                <span>(Vacant)</span>
+              </div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch deciding"></span>
+              <div class="legend-text">
+                <strong>กำลังตัดสินใจ</strong>
+                <span>(Deciding)</span>
+              </div>
+            </div>
+            <div id="legend-aff-divider" class="legend-divider"></div>
+            <div id="legend-aff-group" class="legend-aff-group">
+              <span class="aff-legend-chip smo">สโมสร</span>
+              <span class="aff-legend-chip comsan">คมสัน</span>
+              <span class="aff-legend-chip independent">อิสระ</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Floating Save Status Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Member Edit Modal -->
+  <div id="member-modal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="member-modal-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="member-modal-title">แก้ไขข้อมูลสมาชิก</h2>
+          <p id="member-modal-context" class="modal-sub"></p>
+        </div>
+        <button class="modal-close" id="member-modal-close" aria-label="ปิด">×</button>
+      </div>
+      <form id="member-form" class="modal-body">
+        <div class="form-group">
+          <label for="input-position">ตำแหน่ง</label>
+          <input id="input-position" type="text" required placeholder="เช่น ประธานฝ่าย, รองประธานฝ่าย, เลขานุการ" />
+        </div>
+
+        <div class="form-group">
+          <label>สถานะปัจจุบัน</label>
+          <div class="status-selector" id="status-selector">
+            <button type="button" class="status-opt confirmed" data-status="confirmed">
+              <span class="dot"></span>ยืนยันร่วมทีมแล้ว
+            </button>
+            <button type="button" class="status-opt inviting" data-status="inviting">
+              <span class="dot"></span>กำลังทาบทาม
+            </button>
+            <button type="button" class="status-opt deciding" data-status="deciding">
+              <span class="dot"></span>กำลังตัดสินใจ
+            </button>
+            <button type="button" class="status-opt vacant" data-status="vacant">
+              <span class="dot"></span>ตำแหน่งว่าง
+            </button>
+          </div>
+        </div>
+
+        <div id="person-fields">
+          <!-- Profile Photo Upload -->
+          <div class="photo-upload-row">
+            <div class="photo-preview" id="member-photo-preview">
+              <span class="photo-placeholder">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+              </span>
+            </div>
+            <div class="photo-upload-actions">
+              <label class="photo-label">รูปภาพโปรไฟล์ (ไม่บังคับ)</label>
+              <div class="photo-btn-group">
+                <input id="input-photo-file" type="file" accept="image/*" class="hidden" />
+                <button type="button" id="btn-pick-photo" class="btn-secondary btn-sm">เลือกรูปภาพ</button>
+                <button type="button" id="btn-remove-photo" class="btn-ghost btn-sm hidden">ลบรูป</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="input-name">ชื่อ (ชื่อเล่น หรือ ชื่อจริง)</label>
+            <input id="input-name" type="text" placeholder="เช่น แมทธิว, พลอย, โปเต้" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="input-major">สาขา</label>
+              <input id="input-major" type="text" placeholder="เช่น AI, CS, GIS" />
+              <div class="quick-chips" data-target="input-major">
+                <button type="button" class="chip" data-val="AI">AI</button>
+                <button type="button" class="chip" data-val="CS">CS</button>
+                <button type="button" class="chip" data-val="GIS">GIS</button>
+                <button type="button" class="chip" data-val="CY">CY</button>
+                <button type="button" class="chip" data-val="IT">IT</button>
+                <button type="button" class="chip" data-val="AIS">AIS</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="input-year">ชั้นปี</label>
+              <input id="input-year" type="text" placeholder="เช่น 1, 2, 3" />
+              <div class="quick-chips" data-target="input-year">
+                <button type="button" class="chip" data-val="1">ปี 1</button>
+                <button type="button" class="chip" data-val="2">ปี 2</button>
+                <button type="button" class="chip" data-val="3">ปี 3</button>
+                <button type="button" class="chip" data-val="4">ปี 4</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>สังกัด / ที่มา</label>
+            <div class="aff-selector" id="aff-selector">
+              <button type="button" class="aff-opt none" data-aff="">ไม่ระบุ</button>
+              <button type="button" class="aff-opt smo" data-aff="smo"><span class="dot"></span>สโมสร</button>
+              <button type="button" class="aff-opt comsan" data-aff="comsan"><span class="dot"></span>คมสัน</button>
+              <button type="button" class="aff-opt independent" data-aff="independent"><span class="dot"></span>อิสระ</button>
+            </div>
+          </div>
+
+          <!-- Contact Information Section -->
+          <div class="contact-section">
+            <div class="section-divider-title">ข้อมูลการติดต่อ (Contact)</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="input-contact-phone">เบอร์โทรศัพท์</label>
+                <input id="input-contact-phone" type="text" placeholder="08x-xxx-xxxx" />
+              </div>
+              <div class="form-group">
+                <label for="input-contact-line">LINE ID</label>
+                <input id="input-contact-line" type="text" placeholder="@lineid หรือไอดี" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="input-contact-ig">Instagram</label>
+                <input id="input-contact-ig" type="text" placeholder="@username" />
+              </div>
+              <div class="form-group">
+                <label for="input-contact-fb">Facebook</label>
+                <input id="input-contact-fb" type="text" placeholder="ชื่อเฟซบุ๊ก หรือลิงก์" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="input-contact-note">หมายเหตุ / ช่องทางอื่น</label>
+              <input id="input-contact-note" type="text" placeholder="เช่น อีเมล, หอพัก, เวลาสะดวกติดต่อ" />
+            </div>
+          </div>
+        </div>
+
+        <div id="vacant-fields" class="hidden">
+          <div class="form-group">
+            <label for="input-vacant-note">ข้อความใต้คำว่า (ว่าง)</label>
+            <input id="input-vacant-note" type="text" placeholder="รอเปิดรับสมัคร / สรรหา" />
+          </div>
+          <div class="form-group">
+            <label for="input-vacant-badge">ป้ายแท็กสีแดงด้านล่าง (เว้นว่างได้)</label>
+            <input id="input-vacant-badge" type="text" placeholder="เช่น (ว่าง) ตำแหน่งว่าง หรือ ว่าง" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <div class="modal-footer-left">
+            <button type="button" id="btn-add-sub-exec" class="btn-secondary hidden">+ เพิ่มผู้ช่วย</button>
+            <button type="button" id="btn-delete-member" class="btn-danger hidden">ลบตำแหน่งนี้</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-cancel-member" class="btn-ghost">ยกเลิก</button>
+            <button type="submit" class="btn-primary">บันทึก</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Department Edit Modal -->
+  <div id="dept-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true" aria-labelledby="dept-modal-title">
+      <div class="modal-header">
+        <h2 id="dept-modal-title">จัดการฝ่าย</h2>
+        <button class="modal-close" id="dept-modal-close" aria-label="ปิด">×</button>
+      </div>
+      <form id="dept-form" class="modal-body">
+        <div class="form-group">
+          <label for="input-dept-name">ชื่อฝ่าย</label>
+          <input id="input-dept-name" type="text" required placeholder="เช่น ฝ่ายเทคโนโลยี" />
+        </div>
+        <div class="dept-actions-row" id="dept-existing-actions">
+          <button type="button" id="btn-dept-add-member" class="btn-secondary full">+ เพิ่มตำแหน่งในฝ่ายนี้</button>
+          <div class="move-row">
+            <button type="button" id="btn-dept-move-left" class="btn-ghost">← ย้ายซ้าย</button>
+            <button type="button" id="btn-dept-move-right" class="btn-ghost">ย้ายขวา →</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <div class="modal-footer-left">
+            <button type="button" id="btn-delete-dept" class="btn-danger">ลบฝ่ายนี้</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-cancel-dept" class="btn-ghost">ยกเลิก</button>
+            <button type="submit" class="btn-primary">บันทึก</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Header Edit Modal -->
+  <div id="header-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2>แก้ไขหัวข้อแผนผัง</h2>
+        <button class="modal-close" id="header-modal-close" aria-label="ปิด">×</button>
+      </div>
+      <form id="header-form" class="modal-body">
+        <div class="form-group">
+          <label for="input-chart-title">ชื่อหัวข้อหลัก</label>
+          <input id="input-chart-title" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="input-chart-subtitle">ข้อความรองใต้หัวข้อ</label>
+          <input id="input-chart-subtitle" type="text" />
+        </div>
+        <div class="modal-footer">
+          <div></div>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-cancel-header" class="btn-ghost">ยกเลิก</button>
+            <button type="submit" class="btn-primary">บันทึก</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Quick Contact Card Viewer Modal -->
+  <div id="contact-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div class="contact-modal-head">
+          <div id="contact-view-avatar" class="contact-view-avatar"></div>
+          <div>
+            <h2 id="contact-view-name">ชื่อสมาชิก</h2>
+            <p id="contact-view-sub" class="modal-sub"></p>
+          </div>
+        </div>
+        <button class="modal-close" id="contact-modal-close" aria-label="ปิด">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="contact-view-list" class="contact-view-list"></div>
+        <div class="modal-footer">
+          <div></div>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-contact-to-edit" class="btn-secondary">แก้ไขข้อมูล</button>
+            <button type="button" id="btn-contact-close" class="btn-primary">ปิด</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create / Edit Custom Relationship Line Modal -->
+  <div id="link-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h2 id="link-modal-title">สร้างเส้นความสัมพันธ์</h2>
+          <p id="link-modal-pair" class="modal-sub"></p>
+        </div>
+        <button class="modal-close" id="link-modal-close" aria-label="ปิด">×</button>
+      </div>
+      <form id="link-form" class="modal-body">
+        <div class="form-group">
+          <label for="input-link-label">คำอธิบายความสัมพันธ์ (ไม่บังคับ)</label>
+          <input id="input-link-label" type="text" placeholder="เช่น เพื่อนสนิท, สายรหัส, ช่วยทาบทาม, ทีมเดียวกัน" />
+          <div class="quick-chips" data-target="input-link-label">
+            <button type="button" class="chip" data-val="เพื่อนสนิท">เพื่อนสนิท</button>
+            <button type="button" class="chip" data-val="สายรหัส">สายรหัส</button>
+            <button type="button" class="chip" data-val="ช่วยทาบทาม">ช่วยทาบทาม</button>
+            <button type="button" class="chip" data-val="ทำงานร่วมกัน">ทำงานร่วมกัน</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>สีของเส้น</label>
+          <div class="color-picker-row" id="link-color-picker">
+            <button type="button" class="color-swatch selected" data-color="#facc15" style="background:#facc15" title="ทอง"></button>
+            <button type="button" class="color-swatch" data-color="#38bdf8" style="background:#38bdf8" title="ฟ้า"></button>
+            <button type="button" class="color-swatch" data-color="#c084fc" style="background:#c084fc" title="ม่วง"></button>
+            <button type="button" class="color-swatch" data-color="#f472b6" style="background:#f472b6" title="ชมพู"></button>
+            <button type="button" class="color-swatch" data-color="#34d399" style="background:#34d399" title="เขียว"></button>
+            <button type="button" class="color-swatch" data-color="#fb7185" style="background:#fb7185" title="แดง"></button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>รูปแบบเส้น</label>
+          <div class="style-picker-row" id="link-style-picker">
+            <button type="button" class="style-opt selected" data-style="dashed">เส้นประ (---)</button>
+            <button type="button" class="style-opt" data-style="solid">เส้นทึบ (───)</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <div class="modal-footer-left">
+            <button type="button" id="btn-delete-link" class="btn-danger hidden">ลบเส้นนี้</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-cancel-link" class="btn-ghost">ยกเลิก</button>
+            <button type="submit" class="btn-primary">บันทึกเส้น</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Manage All Links Modal -->
+  <div id="manage-links-modal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h2>จัดการเส้นความสัมพันธ์</h2>
+          <p class="modal-sub">เพิ่ม ลบ หรือรีเซ็ตเส้นโครงสร้างที่ซ่อนไว้</p>
+        </div>
+        <button class="modal-close" id="manage-links-close" aria-label="ปิด">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="manage-links-list" class="manage-links-list"></div>
+        <div id="hidden-structural-bar" class="hidden-structural-bar hidden">
+          <span id="hidden-structural-text">ซ่อนเส้นโครงสร้างไว้ 0 เส้น</span>
+          <button type="button" id="btn-restore-structural" class="btn-secondary btn-sm">กู้คืนเส้นโครงสร้างทั้งหมด</button>
+        </div>
+        <div class="modal-footer">
+          <div class="modal-footer-left">
+            <button type="button" id="btn-start-add-link" class="btn-secondary">+ ลากเส้นเชื่อมใหม่</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-manage-links-done" class="btn-primary">ปิด</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input id="input-import-json-file" type="file" accept=".json,application/json" class="hidden" />
+  <script src="vendor/html-to-image.js"></script>
+  <script src="default-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

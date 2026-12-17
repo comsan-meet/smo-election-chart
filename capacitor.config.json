@@ -1,0 +1,10 @@
+{
+  "appId": "com.smo.election.orgchart",
+  "appName": "SMO Election Chart",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#041226",
+    "allowsLinkPreview": false
+  }
+}
