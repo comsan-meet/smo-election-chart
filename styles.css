@@ -672,7 +672,9 @@ html, body {
   width: 100%;
   height: calc(100% - 100px - env(safe-area-inset-top, 0px));
   overflow: hidden;
-  background: #020a16;
+  background: linear-gradient(180deg, #041328 0%, #071d3d 48%, #041226 100%);
+  background-size: cover;
+  background-position: center;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -682,28 +684,55 @@ html, body {
   cursor: grabbing;
 }
 
+.viewport-bg-network {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.viewport.theme-custom .viewport-bg-network {
+  display: none;
+}
+
 .zoom-wrapper {
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: 0 0;
   will-change: transform;
+  z-index: 1;
 }
 
 .chart-stage {
   position: relative;
   width: 1920px;
   min-height: 1080px;
-  background: linear-gradient(180deg, #041328 0%, #071d3d 48%, #041226 100%);
+  background: transparent;
   background-size: cover;
   background-position: center;
-  border-radius: 14px;
-  overflow: hidden;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
   padding: 42px 24px 42px;
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+/* In interactive mode, viewport renders the full-screen background seamlessly */
+body:not(.export-mode) .chart-stage .bg-network {
+  display: none;
+}
+
+body.export-mode .viewport-bg-network {
+  display: none;
+}
+
+body.export-mode .chart-stage {
+  overflow: hidden;
 }
 
 .chart-stage.theme-custom .bg-network {

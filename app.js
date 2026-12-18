@@ -250,14 +250,19 @@
 
     chartStage.classList.toggle('theme-custom', !isDefault);
     chartStage.classList.toggle('theme-light', isLightBackground());
+    viewport.classList.toggle('theme-custom', !isDefault);
 
+    let bgCss = 'linear-gradient(180deg, #041328 0%, #071d3d 48%, #041226 100%)';
     if (bg.image) {
-      chartStage.style.background = `#041226 url("${bg.image}") center/cover no-repeat`;
-    } else if (isDefault) {
-      chartStage.style.background = 'linear-gradient(180deg, #041328 0%, #071d3d 48%, #041226 100%)';
-    } else {
-      chartStage.style.background = bg.value;
+      bgCss = `#041226 url("${bg.image}") center/cover no-repeat`;
+    } else if (!isDefault) {
+      bgCss = bg.value;
     }
+
+    // Apply full-bleed background to viewport so zooming out always keeps the background seamless
+    viewport.style.background = bgCss;
+    // In export mode (or html-to-image), apply directly to chartStage too
+    chartStage.style.background = document.body.classList.contains('export-mode') ? bgCss : 'transparent';
 
     if (bgSwatchDot) {
       if (bg.image) {
