@@ -130,7 +130,7 @@ window.DEFAULT_CHART_DATA = {
       nameEn: 'Venue & Logistics',
       description: 'จองและจัดเตรียมสถานที่ อุปกรณ์ โต๊ะ เก้าอี้ การขนย้าย และดูแลความเรียบร้อยของพื้นที่จัดงาน',
       members: [
-        { id: 'd5-m1', position: 'ประธานฝ่าย', name: 'ต้นกล้า', major: 'AIS', year: '2', status: 'inviting', vacantNote: 'รอเปิดรับสมัคร / สรรหา' },
+        { id: 'd5-m1', position: 'ประธานฝ่าย', name: 'ต้นกล้า', major: 'AI', year: '2', status: 'inviting', vacantNote: 'รอเปิดรับสมัคร / สรรหา' },
         { id: 'd5-m2', position: 'รองประธานฝ่าย', name: 'แฮม', major: 'IT', year: '2', status: 'inviting', vacantNote: 'รอเปิดรับสมัคร / สรรหา' }
       ]
     },

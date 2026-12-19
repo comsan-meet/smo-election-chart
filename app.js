@@ -12,6 +12,7 @@
   let chartData = null;
   let activeFilter = null; // 'confirmed' | 'inviting' | 'deciding' | 'vacant' | null
   let activeAffFilter = 'all'; // 'all' | 'smo' | 'comsan' | 'independent' | 'none'
+  let activeMajorFilter = 'all'; // 'all' | 'AI' | 'CS' | 'GIS' | 'CY' | 'IT'
   let showAffiliationView = true;
   let showCustomLinks = true;
   let showPhotos = true;
@@ -553,7 +554,16 @@
       }
     }
 
-    if (!searchQuery) return { statusOk: statusOk && affOk, searchHit: false };
+    let majorOk = true;
+    if (activeMajorFilter !== 'all') {
+      if (member.status === 'vacant') {
+        majorOk = false;
+      } else {
+        majorOk = (member.major || '').trim().toUpperCase() === activeMajorFilter.toUpperCase();
+      }
+    }
+
+    if (!searchQuery) return { statusOk: statusOk && affOk && majorOk, searchHit: false };
     const q = searchQuery.toLowerCase();
     const affLabel = AFFILIATION_LABELS[member.affiliation] || '';
     const haystack = [
@@ -565,7 +575,7 @@
       deptName || ''
     ].join(' ').toLowerCase();
     const searchHit = haystack.includes(q);
-    return { statusOk: statusOk && affOk, searchHit };
+    return { statusOk: statusOk && affOk && majorOk, searchHit };
   }
 
   function createMemberCard(member, sizeClass, onClick, targetObj, deptName = '') {
@@ -581,7 +591,7 @@
     // Filter / Search visual cue (never applied in export mode)
     if (!isExportMode) {
       const { statusOk, searchHit } = matchesFilterAndSearch(member, deptName);
-      const hasAnyFilter = Boolean(activeFilter) || activeAffFilter !== 'all';
+      const hasAnyFilter = Boolean(activeFilter) || activeAffFilter !== 'all' || activeMajorFilter !== 'all';
       if (hasAnyFilter && !statusOk) {
         card.classList.add('dimmed');
       } else if (searchQuery) {
@@ -714,6 +724,7 @@
   function updateSummaryCounts() {
     const counts = { confirmed: 0, inviting: 0, deciding: 0, vacant: 0 };
     const affCounts = { smo: 0, comsan: 0, independent: 0, none: 0 };
+    const majorCounts = { AI: 0, CS: 0, GIS: 0, CY: 0, IT: 0 };
     const tally = (m) => {
       if (!m) return;
       const s = m.status || 'confirmed';
@@ -722,6 +733,9 @@
         const aff = m.affiliation || '';
         if (affCounts[aff] !== undefined) affCounts[aff]++;
         else affCounts.none++;
+
+        const maj = (m.major || '').trim().toUpperCase();
+        if (majorCounts[maj] !== undefined) majorCounts[maj]++;
       }
     };
     tally(chartData.president);
@@ -750,6 +764,11 @@
     if (elAffComsan) elAffComsan.textContent = affCounts.comsan;
     if (elAffInd) elAffInd.textContent = affCounts.independent;
     if (elAffNone) elAffNone.textContent = affCounts.none;
+
+    ['AI', 'CS', 'GIS', 'CY', 'IT'].forEach((m) => {
+      const el = document.getElementById(`count-major-${m}`);
+      if (el) el.textContent = majorCounts[m];
+    });
 
     const elLinks = document.getElementById('count-custom-links');
     if (elLinks) elLinks.textContent = (chartData.customLinks || []).length;
@@ -1773,6 +1792,18 @@
       });
     });
 
+    // Major filter pills
+    document.querySelectorAll('#major-filter-pills .aff-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const maj = btn.dataset.major;
+        activeMajorFilter = activeMajorFilter === maj && maj !== 'all' ? 'all' : maj;
+        document.querySelectorAll('#major-filter-pills .aff-pill').forEach((b) => {
+          b.classList.toggle('active', b.dataset.major === activeMajorFilter);
+        });
+        renderChart();
+      });
+    });
+
     // Toggle affiliation view (show/hide badges on cards)
     if (btnToggleAffView) {
       btnToggleAffView.addEventListener('click', () => {
@@ -2033,10 +2064,12 @@
         const prevH = zoomWrapper.style.height;
         const prevFilter = activeFilter;
         const prevAffFilter = activeAffFilter;
+        const prevMajorFilter = activeMajorFilter;
         const prevSearch = searchQuery;
         try {
           activeFilter = null;
           activeAffFilter = 'all';
+          activeMajorFilter = 'all';
           searchQuery = '';
           document.body.classList.add('export-mode');
           zoomWrapper.style.transform = 'none';
@@ -2079,6 +2112,7 @@
           document.body.classList.remove('export-mode');
           activeFilter = prevFilter;
           activeAffFilter = prevAffFilter;
+          activeMajorFilter = prevMajorFilter;
           searchQuery = prevSearch;
           zoomWrapper.style.transform = prevTransform;
           zoomWrapper.style.width = prevW;

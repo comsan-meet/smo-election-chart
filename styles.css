@@ -482,10 +482,26 @@ html, body {
   white-space: nowrap;
 }
 
-.aff-filter-pills {
+.aff-filter-pills,
+.major-filter-pills {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+}
+
+.sub-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(148, 163, 184, 0.24);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.aff-pill.major-chip.active,
+.aff-pill.major-all.active {
+  border-color: #60a5fa;
+  background: rgba(59, 130, 246, 0.28);
+  color: #ffffff;
 }
 
 .aff-pill {
