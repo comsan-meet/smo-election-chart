@@ -1393,7 +1393,7 @@ body.link-mode-active .dept-header:hover {
 
 .member-card.size-dept {
   width: 100%;
-  height: 104px;
+  height: 100px;
   text-align: center;
 }
 
@@ -1422,7 +1422,7 @@ body.link-mode-active .dept-header:hover {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: 12px 10px 30px 6px;
+  padding: 10px 10px 28px 6px;
   gap: 2px;
 }
 
@@ -1615,11 +1615,17 @@ body.link-mode-active .dept-header:hover {
 .size-dept .status-tag {
   position: absolute;
   left: 50%;
-  bottom: 8px;
+  bottom: 9px;
   transform: translateX(-50%);
   margin: 0;
-  padding: 1.5px 9px;
+  padding: 1.5px 10px;
   box-shadow: none;
+}
+
+.status-tag.confirmed {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border: 1px solid #93c5fd;
 }
 
 .status-tag.inviting {

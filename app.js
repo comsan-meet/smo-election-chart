@@ -783,12 +783,19 @@
       card.appendChild(contactBtn);
     }
 
-    // Status badges
+    // Status badges (uniform pill on every dept card for 100% symmetry)
     if (status === 'confirmed') {
-      const check = document.createElement('span');
-      check.className = 'check-badge';
-      check.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-      card.appendChild(check);
+      if (sizeClass === 'size-dept') {
+        const tag = document.createElement('span');
+        tag.className = 'status-tag confirmed';
+        tag.textContent = 'ยืนยันแล้ว';
+        card.appendChild(tag);
+      } else {
+        const check = document.createElement('span');
+        check.className = 'check-badge';
+        check.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+        card.appendChild(check);
+      }
     } else if (status === 'inviting') {
       const tag = document.createElement('span');
       tag.className = 'status-tag inviting';
@@ -799,11 +806,16 @@
       tag.className = 'status-tag deciding';
       tag.textContent = 'กำลังตัดสินใจ';
       card.appendChild(tag);
-    } else if (status === 'vacant' && member.vacantBadge && member.vacantBadge.trim()) {
-      const tag = document.createElement('span');
-      tag.className = 'status-tag vacant';
-      tag.textContent = member.vacantBadge.trim();
-      card.appendChild(tag);
+    } else if (status === 'vacant') {
+      const badgeText = (member.vacantBadge && member.vacantBadge.trim())
+        ? member.vacantBadge.trim()
+        : (sizeClass === 'size-dept' ? 'ตำแหน่งว่าง' : '');
+      if (badgeText) {
+        const tag = document.createElement('span');
+        tag.className = 'status-tag vacant';
+        tag.textContent = badgeText;
+        card.appendChild(tag);
+      }
     }
 
     if (!isExportMode) {
