@@ -114,6 +114,81 @@ html, body {
   white-space: nowrap;
 }
 
+/* Plan Switcher in Toolbar */
+.plan-switcher-wrap {
+  margin-right: 4px;
+}
+
+.plan-switcher-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  background: rgba(30, 58, 108, 0.65);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 195px;
+  transition: all 0.16s ease;
+}
+
+.plan-switcher-btn:hover {
+  background: rgba(37, 99, 235, 0.45);
+  border-color: #93c5fd;
+}
+
+.plan-name-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-caret {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.plan-menu {
+  width: 268px;
+  left: 0;
+  right: auto;
+}
+
+.plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.plan-item-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px !important;
+  border-radius: 9px !important;
+}
+
+.plan-item-btn.active {
+  background: rgba(59, 130, 246, 0.28) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+}
+
+.plan-item-badge {
+  font-size: 10.5px;
+  color: #93c5fd;
+  flex-shrink: 0;
+}
+
 .status-pills {
   display: flex;
   align-items: center;
@@ -688,7 +763,7 @@ html, body {
   width: 100%;
   height: calc(100% - 100px - env(safe-area-inset-top, 0px));
   overflow: hidden;
-  background: linear-gradient(180deg, #041328 0%, #071d3d 48%, #041226 100%);
+  background: radial-gradient(circle at 50% 30%, #f1f3f8 0%, #dfe3ec 65%, #d3d8e3 100%);
   background-size: cover;
   background-position: center;
   cursor: grab;
@@ -701,15 +776,6 @@ html, body {
 }
 
 .viewport-bg-network {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.viewport.theme-custom .viewport-bg-network {
   display: none;
 }
 
@@ -738,21 +804,12 @@ html, body {
   justify-content: center;
 }
 
-/* In interactive mode, viewport renders the full-screen background seamlessly */
-body:not(.export-mode) .chart-stage .bg-network {
-  display: none;
-}
-
-body.export-mode .viewport-bg-network {
+.chart-stage .bg-network {
   display: none;
 }
 
 body.export-mode .chart-stage {
   overflow: hidden;
-}
-
-.chart-stage.theme-custom .bg-network {
-  display: none;
 }
 
 .chart-stage.theme-light .legend-bar {
@@ -1139,18 +1196,20 @@ body.link-mode-active .dept-header:hover {
   min-width: 0;
 }
 
-/* ===================== DEPARTMENT HEADER ===================== */
+/* ===================== DEPARTMENT HEADER (FORMAL CORPORATE) ===================== */
 .dept-header {
-  min-height: 56px;
-  padding: 6px 6px;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #9d7123 0%, #6d4b13 100%);
-  border: 1.5px solid #ecc468;
+  position: relative;
+  min-height: 58px;
+  padding: 10px 8px 8px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f5f9 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-top: 4px solid var(--dept-accent, #2563eb);
   box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 240, 190, 0.4);
-  color: #fff9e6;
-  line-height: 1.2;
+    0 8px 20px rgba(15, 23, 42, 0.1),
+    0 2px 5px rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+  line-height: 1.22;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -1158,22 +1217,28 @@ body.link-mode-active .dept-header:hover {
   justify-content: center;
   gap: 2px;
   cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
   word-break: keep-all;
 }
 
+.dept-header:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 12px 26px rgba(15, 23, 42, 0.16),
+    0 3px 8px rgba(15, 23, 42, 0.08);
+}
+
 .dept-name-th {
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff9e6;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .dept-name-en {
-  font-size: 10px;
-  font-weight: 400;
-  color: #fde68a;
-  letter-spacing: 0.2px;
-  opacity: 0.92;
+  font-size: 9.8px;
+  font-weight: 500;
+  color: #64748b;
+  letter-spacing: 0.15px;
 }
 
 /* Floating Hover Department Detail Card */
@@ -1261,97 +1326,145 @@ body.link-mode-active .dept-header:hover {
   color: #ffffff;
 }
 
-/* ===================== MEMBER CARDS ===================== */
+/* ===================== MEMBER CARDS (FORMAL CORPORATE WHITE) ===================== */
 .member-card {
   position: relative;
-  border-radius: 14px;
+  border-radius: 11px;
   overflow: visible;
   cursor: pointer;
   transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.18s ease;
   display: flex;
   flex-direction: column;
-  text-align: center;
+  text-align: left;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f6fa 100%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.11),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.member-card::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 0;
+  width: 8px;
+  border-radius: 4px 0 0 4px;
+  background: var(--card-accent, #2563eb);
+}
+
+.member-card.size-president::after {
+  display: none;
 }
 
 .member-card:hover {
   transform: translateY(-3px);
+  box-shadow:
+    0 14px 30px rgba(15, 23, 42, 0.16),
+    0 4px 10px rgba(15, 23, 42, 0.08);
 }
 
 .member-card.dimmed {
   opacity: 0.22;
-  filter: grayscale(0.5);
+  filter: grayscale(0.6);
 }
 
 .member-card.highlighted {
-  box-shadow: 0 0 0 3px #f7dc88, 0 0 24px rgba(247, 220, 136, 0.7) !important;
+  box-shadow: 0 0 0 3px #f59e0b, 0 12px 28px rgba(245, 158, 11, 0.4) !important;
 }
 
 /* Card Sizes */
 .member-card.size-president {
-  width: 260px;
+  width: 300px;
   min-height: 98px;
 }
 
 .member-card.size-executive {
-  width: 240px;
-  min-height: 96px;
+  width: 264px;
+  min-height: 98px;
 }
 
 .member-card.size-assistant {
-  width: 200px;
+  width: 224px;
   min-height: 86px;
 }
 
 .member-card.size-dept {
   width: 100%;
-  min-height: 88px;
+  min-height: 86px;
+  text-align: center;
+}
+
+.member-card.size-dept::after {
+  width: 5px;
+  top: 7px;
+  bottom: 7px;
 }
 
 .card-top-bar {
-  padding: 5px 10px;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: #e2e8f0;
-  border-top-left-radius: 12px;
-  border-top-right-radius: 12px;
-  line-height: 1.25;
-}
-
-.size-dept .card-top-bar {
-  font-size: 12px;
-  padding: 5px 8px 3px;
+  display: none;
 }
 
 .card-body {
-  padding: 7px 10px 12px;
+  padding: 12px 18px 12px 14px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 12px;
   flex: 1;
 }
 
 .size-dept .card-body {
-  padding: 4px 6px 12px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 10px 13px 8px;
+  gap: 3px;
+}
+
+/* Default Corporate Outline Person Icon */
+.card-person-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #334155;
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+  flex-shrink: 0;
+}
+
+.size-president .card-person-icon {
+  width: 50px;
+  height: 50px;
+  color: #0f172a;
+}
+
+.size-dept .card-person-icon {
+  display: none;
 }
 
 /* Profile Avatar inside Member Card */
 .card-body.has-avatar {
   flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 12px;
   text-align: left;
-  padding: 8px 12px 12px;
+  padding: 11px 18px 11px 14px;
 }
 
 .card-avatar {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  border: 2px solid var(--card-accent, #2563eb);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
   flex-shrink: 0;
 }
 
@@ -1359,7 +1472,7 @@ body.link-mode-active .dept-header:hover {
   flex-direction: column;
   text-align: center;
   gap: 3px;
-  padding: 3px 6px 12px;
+  padding: 7px 10px 13px 8px;
 }
 
 .size-dept .card-avatar {
@@ -1372,158 +1485,114 @@ body.link-mode-active .dept-header:hover {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  gap: 1px;
 }
 
-/* Contact Quick View Button on Card */
-.contact-trigger-btn {
-  position: absolute;
-  left: 7px;
-  bottom: 7px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  background: rgba(8, 25, 54, 0.88);
-  color: #93c5fd;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 5;
-  transition: all 0.15s ease;
+.member-pos {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--card-accent, #1e293b);
+  line-height: 1.2;
 }
 
-.contact-trigger-btn:hover {
-  background: #2563eb;
-  border-color: #bfdbfe;
-  color: #ffffff;
-  transform: scale(1.1);
+.size-president .member-pos {
+  font-size: 13px;
+  color: #0f172a;
+  letter-spacing: 0.2px;
 }
 
-.size-dept .contact-trigger-btn {
-  width: 19px;
-  height: 19px;
-  left: 5px;
-  bottom: 5px;
+.size-dept .member-pos {
+  font-size: 10.5px;
 }
 
 .member-name {
-  font-size: 21px;
+  font-size: 19px;
   font-weight: 700;
-  color: #ffffff;
+  color: #0f172a;
   line-height: 1.2;
 }
 
 .size-president .member-name {
-  font-size: 23px;
+  font-size: 21px;
 }
 
 .size-dept .member-name {
-  font-size: 18px;
+  font-size: 16.5px;
 }
 
 .member-meta {
-  margin-top: 3px;
-  font-size: 13.5px;
-  font-weight: 400;
-  color: #cbd5e1;
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
   white-space: nowrap;
 }
 
 .size-dept .member-meta {
-  font-size: 11.5px;
+  font-size: 10.5px;
 }
 
 .vacant-note {
-  margin-top: 3px;
-  font-size: 12px;
-  color: #fecdd3;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #be123c;
   line-height: 1.25;
 }
 
 .size-dept .vacant-note {
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
-/* Status Themes */
+/* Status Accent Colors (Formal Corporate Palette) */
 .member-card.status-confirmed {
-  background: linear-gradient(180deg, rgba(14, 52, 108, 0.94) 0%, rgba(8, 30, 66, 0.96) 100%);
-  border: 2px solid var(--blue-border);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 14px rgba(59, 130, 246, 0.25);
-}
-.member-card.status-confirmed .card-top-bar {
-  background: linear-gradient(180deg, rgba(30, 96, 184, 0.72) 0%, rgba(18, 62, 126, 0.52) 100%);
-  border-bottom: 1px solid rgba(96, 165, 250, 0.28);
-}
-.member-card.size-dept.status-confirmed .card-top-bar {
-  background: transparent;
-  border-bottom: none;
-  color: #93c5fd;
+  --card-accent: #2563eb;
 }
 
 .member-card.status-inviting {
-  background: linear-gradient(180deg, rgba(10, 84, 62, 0.95) 0%, rgba(6, 48, 36, 0.96) 100%);
-  border: 2px solid var(--green-border);
-  box-shadow: 0 0 18px var(--green-glow), inset 0 0 12px rgba(52, 211, 153, 0.16);
-}
-.member-card.status-inviting .card-top-bar {
-  background: rgba(16, 118, 84, 0.55);
-  color: #a7f3d0;
-}
-.member-card.size-dept.status-inviting .card-top-bar {
-  background: transparent;
-}
-
-.member-card.status-vacant {
-  background: linear-gradient(180deg, rgba(90, 20, 38, 0.92) 0%, rgba(56, 12, 24, 0.95) 100%);
-  border: 2px dashed var(--red-border);
-  box-shadow: 0 0 14px rgba(244, 63, 94, 0.25);
-}
-.member-card.status-vacant .card-top-bar {
-  background: transparent;
-  color: #fda4af;
+  --card-accent: #0d9488;
 }
 
 .member-card.status-deciding {
-  background: linear-gradient(180deg, rgba(112, 52, 10, 0.95) 0%, rgba(68, 30, 6, 0.96) 100%);
-  border: 2px solid var(--orange-border);
-  box-shadow: 0 0 18px var(--orange-glow), inset 0 0 12px rgba(249, 115, 22, 0.18);
+  --card-accent: #ea580c;
 }
-.member-card.status-deciding .card-top-bar {
-  background: rgba(154, 72, 16, 0.45);
-  color: #fed7aa;
-}
-.member-card.size-dept.status-deciding .card-top-bar {
-  background: transparent;
+
+.member-card.status-vacant {
+  --card-accent: #db2777;
+  background: linear-gradient(180deg, #fff5f7 0%, #ffe4e8 100%);
+  border: 1.5px dashed #e11d48;
 }
 
 /* Confirmed Checkmark Badge */
 .check-badge {
   position: absolute;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #60a5fa, #2563eb);
-  border: 1.5px solid #bfdbfe;
+  background: #2563eb;
+  border: 1.5px solid #ffffff;
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.6);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
 }
 
-.size-president .check-badge,
+.size-president .check-badge {
+  right: 10px;
+  top: 10px;
+}
+
 .size-executive .check-badge,
 .size-assistant .check-badge {
-  right: 10px;
-  bottom: 10px;
+  right: 14px;
+  bottom: 8px;
 }
 
 .size-dept .check-badge {
-  width: 18px;
-  height: 18px;
-  right: 7px;
-  top: 7px;
+  width: 17px;
+  height: 17px;
+  right: 9px;
+  top: 6px;
 }
 
 /* Status Pill Tag at bottom edge */
@@ -1532,31 +1601,31 @@ body.link-mode-active .dept-header:hover {
   left: 50%;
   bottom: -10px;
   transform: translateX(-50%);
-  padding: 2px 10px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
-  letter-spacing: 0.2px;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.15px;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.18);
 }
 
 .status-tag.inviting {
-  background: #10b981;
-  color: #022c22;
-  border: 1px solid #6ee7b7;
+  background: #0d9488;
+  color: #ffffff;
+  border: 1px solid #99f6e4;
 }
 
 .status-tag.deciding {
-  background: #f97316;
-  color: #2c0f00;
-  border: 1px solid #fdba74;
+  background: #ea580c;
+  color: #ffffff;
+  border: 1px solid #fed7aa;
 }
 
 .status-tag.vacant {
-  background: #e11d48;
-  color: #fff1f2;
-  border: 1px solid #fda4af;
+  background: #db2777;
+  color: #ffffff;
+  border: 1px solid #fbcfe8;
 }
 
 /* Affiliation Badge on Cards */
@@ -1599,29 +1668,63 @@ body.link-mode-active .dept-header:hover {
   border: 1px solid #fde047;
 }
 
-/* ===================== LEGEND BAR ===================== */
+/* Contact Quick View Button on Card */
+.contact-trigger-btn {
+  position: absolute;
+  left: 7px;
+  bottom: 7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  transition: all 0.15s ease;
+}
+
+.contact-trigger-btn:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  transform: scale(1.1);
+}
+
+.size-dept .contact-trigger-btn {
+  width: 19px;
+  height: 19px;
+  left: 5px;
+  bottom: 5px;
+}
+
+/* ===================== LEGEND BAR (FORMAL CORPORATE) ===================== */
 .legend-bar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 34px;
-  padding: 12px 32px;
-  border-radius: 14px;
-  background: rgba(7, 25, 52, 0.88);
-  border: 1px solid rgba(96, 165, 250, 0.28);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  gap: 28px;
+  padding: 11px 28px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
 }
 
 .legend-item {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
 }
 
 .legend-swatch {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1629,26 +1732,24 @@ body.link-mode-active .dept-header:hover {
 }
 
 .legend-swatch.confirmed {
-  background: rgba(14, 52, 108, 0.95);
-  border: 2px solid #3b82f6;
-  color: #93c5fd;
+  background: #eff6ff;
+  border: 2px solid #2563eb;
+  color: #2563eb;
 }
 
 .legend-swatch.inviting {
-  background: rgba(10, 84, 62, 0.95);
-  border: 2px solid #34d399;
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.5);
+  background: #f0fdfa;
+  border: 2px solid #0d9488;
 }
 
 .legend-swatch.vacant {
-  background: rgba(90, 20, 38, 0.95);
-  border: 2px dashed #f43f5e;
+  background: #fff1f2;
+  border: 2px dashed #db2777;
 }
 
 .legend-swatch.deciding {
-  background: rgba(112, 52, 10, 0.95);
-  border: 2px solid #f97316;
-  box-shadow: 0 0 10px rgba(249, 115, 22, 0.5);
+  background: #fff7ed;
+  border: 2px solid #ea580c;
 }
 
 .legend-text {
@@ -1658,20 +1759,20 @@ body.link-mode-active .dept-header:hover {
 }
 
 .legend-text strong {
-  font-size: 14px;
-  font-weight: 600;
-  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .legend-text span {
-  font-size: 12px;
-  color: #94a3b8;
+  font-size: 11px;
+  color: #64748b;
 }
 
 .legend-divider {
   width: 1px;
-  height: 30px;
-  background: rgba(148, 163, 184, 0.28);
+  height: 28px;
+  background: rgba(15, 23, 42, 0.16);
 }
 
 .legend-aff-group {

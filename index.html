@@ -17,7 +17,29 @@
     <div class="toolbar-left">
       <div class="app-brand">
         <span class="brand-dot"></span>
-        <span class="brand-title">SMO Chart Editor</span>
+        <span class="brand-title">SMO Chart</span>
+      </div>
+      <!-- Multi-Plan Switcher -->
+      <div class="dropdown-wrap plan-switcher-wrap">
+        <button id="btn-plan-switcher" class="plan-switcher-btn" title="สลับหรือจัดการหลายแพลน">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span id="current-plan-name" class="plan-name-label">แผนหลัก (Plan A)</span>
+          <span class="plan-caret">▾</span>
+        </button>
+        <div id="plan-menu" class="dropdown-menu plan-menu hidden">
+          <div class="bg-menu-title">แพลนโครงสร้างทั้งหมด</div>
+          <div id="plan-list" class="plan-list"></div>
+          <div class="dropdown-divider"></div>
+          <button type="button" id="btn-plan-duplicate">+ สร้างแพลนใหม่ (คัดลอกจากแพลนนี้)</button>
+          <button type="button" id="btn-plan-new-default">+ สร้างแพลนใหม่ (ค่าเริ่มต้น)</button>
+          <button type="button" id="btn-plan-rename">เปลี่ยนชื่อแพลนปัจจุบัน</button>
+          <button type="button" id="btn-plan-delete" class="danger-item">ลบแพลนปัจจุบัน</button>
+        </div>
       </div>
       <div class="status-pills" id="status-summary">
         <button class="stat-pill confirmed" data-filter="confirmed" title="กรอง: ยืนยันร่วมทีมแล้ว">
@@ -75,13 +97,17 @@
         <div id="bg-menu" class="dropdown-menu bg-menu hidden">
           <div class="bg-menu-title">เลือกพื้นหลังแผนผัง</div>
           <div class="bg-preset-grid" id="bg-preset-grid">
-            <button type="button" class="bg-preset-btn active" data-bg="default" title="ค่าเริ่มต้น (น้ำเงินเข้ม)">
-              <span class="bg-chip" style="background:linear-gradient(135deg,#041328,#0b2a55)"></span>
-              <span>ค่าเริ่มต้น</span>
+            <button type="button" class="bg-preset-btn active" data-bg="default" title="ค่าเริ่มต้น (ทางการ เทาอ่อน)">
+              <span class="bg-chip light" style="background:linear-gradient(135deg,#eef1f6,#d7dce6)"></span>
+              <span>ทางการ (หลัก)</span>
             </button>
             <button type="button" class="bg-preset-btn" data-bg="#ffffff" title="สีขาว">
               <span class="bg-chip light" style="background:#ffffff"></span>
               <span>สีขาว</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#041328" title="น้ำเงินเข้ม">
+              <span class="bg-chip" style="background:linear-gradient(135deg,#041328,#0b2a55)"></span>
+              <span>น้ำเงินเข้ม</span>
             </button>
             <button type="button" class="bg-preset-btn" data-bg="#050507" title="สีดำ">
               <span class="bg-chip" style="background:#050507"></span>
@@ -95,21 +121,17 @@
               <span class="bg-chip" style="background:linear-gradient(135deg,#041f1a,#064e3b)"></span>
               <span>เขียวเข้ม</span>
             </button>
-            <button type="button" class="bg-preset-btn" data-bg="#240812" title="แดงไวน์">
-              <span class="bg-chip" style="background:linear-gradient(135deg,#240812,#4c0519)"></span>
-              <span>แดงไวน์</span>
-            </button>
-            <button type="button" class="bg-preset-btn" data-bg="#1e293b" title="เทาเข้ม">
-              <span class="bg-chip" style="background:#1e293b"></span>
-              <span>เทาเข้ม</span>
-            </button>
-            <button type="button" class="bg-preset-btn" data-bg="#f1f5f9" title="เทาอ่อน">
-              <span class="bg-chip light" style="background:#f1f5f9"></span>
-              <span>เทาอ่อน</span>
+            <button type="button" class="bg-preset-btn" data-bg="#f5f0e6" title="ครีมอบอุ่น">
+              <span class="bg-chip light" style="background:#f5f0e6"></span>
+              <span>ครีมอ่อน</span>
             </button>
             <button type="button" class="bg-preset-btn" data-bg="#e0f2fe" title="ฟ้าอ่อน">
               <span class="bg-chip light" style="background:#e0f2fe"></span>
               <span>ฟ้าอ่อน</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#1e293b" title="เทาเข้ม">
+              <span class="bg-chip" style="background:#1e293b"></span>
+              <span>เทาเข้ม</span>
             </button>
           </div>
           <div class="dropdown-divider"></div>
@@ -733,6 +755,29 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Plan Name Modal (Create / Rename Plan) -->
+  <div id="plan-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 id="plan-modal-title">ตั้งชื่อแพลน</h2>
+        <button class="modal-close" id="plan-modal-close" aria-label="ปิด">×</button>
+      </div>
+      <form id="plan-form" class="modal-body">
+        <div class="form-group">
+          <label for="input-plan-name">ชื่อแพลน</label>
+          <input id="input-plan-name" type="text" required placeholder="เช่น แผนหลัก (Plan A), แผนสำรอง B" />
+        </div>
+        <div class="modal-footer">
+          <div></div>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-cancel-plan" class="btn-ghost">ยกเลิก</button>
+            <button type="submit" class="btn-primary">บันทึก</button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 

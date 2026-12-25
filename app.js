@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'smo_election_chart_v1';
+  const CORPORATE_PALETTE = ['#f59e0b', '#db2777', '#7c3aed', '#0891b2', '#65a30d'];
   const AFFILIATION_LABELS = {
     smo: 'สโมสร',
     comsan: 'คมสัน',
@@ -9,7 +10,9 @@
   };
   const isExportMode = new URLSearchParams(window.location.search).get('export') === '1';
 
+  let workspaceData = null; // { version: 2, activePlanId, plans: [{ id, name, data }] }
   let chartData = null;
+  let planModalMode = 'rename'; // 'rename' | 'duplicate' | 'new-default'
   let activeFilter = null; // 'confirmed' | 'inviting' | 'deciding' | 'vacant' | null
   let activeAffFilter = 'all'; // 'all' | 'smo' | 'comsan' | 'independent' | 'none'
   let activeMajorFilter = 'all'; // 'all' | 'AI' | 'CS' | 'GIS' | 'CY' | 'IT'
@@ -77,6 +80,14 @@
   const zoomPercentEl = document.getElementById('zoom-percent');
   const moreMenuBtn = document.getElementById('btn-more-menu');
   const moreMenu = document.getElementById('more-menu');
+  const btnPlanSwitcher = document.getElementById('btn-plan-switcher');
+  const currentPlanNameEl = document.getElementById('current-plan-name');
+  const planMenu = document.getElementById('plan-menu');
+  const planListEl = document.getElementById('plan-list');
+  const planModal = document.getElementById('plan-modal');
+  const planForm = document.getElementById('plan-form');
+  const planModalTitle = document.getElementById('plan-modal-title');
+  const inputPlanName = document.getElementById('input-plan-name');
   const btnBgPicker = document.getElementById('btn-bg-picker');
   const bgMenu = document.getElementById('bg-menu');
   const bgSwatchDot = document.getElementById('bg-swatch-dot');
@@ -239,7 +250,7 @@
   function isLightBackground() {
     const bg = (chartData && chartData.background) || { value: 'default', image: '' };
     if (bg.image) return false;
-    if (bg.value === 'default') return false;
+    if (!bg.value || bg.value === 'default') return true;
     return isLightColor(bg.value);
   }
 
@@ -253,9 +264,9 @@
     chartStage.classList.toggle('theme-light', isLightBackground());
     viewport.classList.toggle('theme-custom', !isDefault);
 
-    let bgCss = 'linear-gradient(180deg, #041328 0%, #071d3d 48%, #041226 100%)';
+    let bgCss = 'radial-gradient(circle at 50% 30%, #f1f3f8 0%, #dfe3ec 65%, #d3d8e3 100%)';
     if (bg.image) {
-      bgCss = `#041226 url("${bg.image}") center/cover no-repeat`;
+      bgCss = `#dfe3ec url("${bg.image}") center/cover no-repeat`;
     } else if (!isDefault) {
       bgCss = bg.value;
     }
@@ -269,7 +280,7 @@
       if (bg.image) {
         bgSwatchDot.style.background = `url("${bg.image}") center/cover`;
       } else if (isDefault) {
-        bgSwatchDot.style.background = 'linear-gradient(135deg, #041328, #1d4ed8)';
+        bgSwatchDot.style.background = 'linear-gradient(135deg, #eef1f6, #cbd5e1)';
       } else {
         bgSwatchDot.style.background = bg.value;
       }
@@ -498,12 +509,104 @@
     }
   }
 
+  function normalizeWorkspace(raw) {
+    if (raw && raw.version === 2 && Array.isArray(raw.plans) && raw.plans.length > 0) {
+      raw.plans.forEach((p) => { p.data = ensureChartMeta(p.data); });
+      const exists = raw.plans.some((p) => p.id === raw.activePlanId);
+      if (!exists) raw.activePlanId = raw.plans[0].id;
+      return raw;
+    }
+    const initialChart = (raw && raw.president)
+      ? ensureChartMeta(raw)
+      : ensureChartMeta(deepClone(window.DEFAULT_CHART_DATA));
+    const planId = 'plan-main';
+    return {
+      version: 2,
+      activePlanId: planId,
+      plans: [
+        { id: planId, name: 'แผนหลัก (Plan A)', data: initialChart }
+      ]
+    };
+  }
+
+  function getActivePlan() {
+    if (!workspaceData || !workspaceData.plans.length) return null;
+    return workspaceData.plans.find((p) => p.id === workspaceData.activePlanId) || workspaceData.plans[0];
+  }
+
+  function syncActiveChartRef() {
+    const plan = getActivePlan();
+    chartData = plan ? plan.data : ensureChartMeta(deepClone(window.DEFAULT_CHART_DATA));
+    renderPlanSwitcher();
+  }
+
+  function renderPlanSwitcher() {
+    if (!workspaceData || !planListEl) return;
+    const active = getActivePlan();
+    if (currentPlanNameEl && active) {
+      currentPlanNameEl.textContent = active.name;
+    }
+    planListEl.innerHTML = '';
+    workspaceData.plans.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `plan-item-btn${p.id === workspaceData.activePlanId ? ' active' : ''}`;
+      const label = document.createElement('span');
+      label.textContent = p.name;
+      btn.appendChild(label);
+      if (p.id === workspaceData.activePlanId) {
+        const badge = document.createElement('span');
+        badge.className = 'plan-item-badge';
+        badge.textContent = 'ใช้งานอยู่';
+        btn.appendChild(badge);
+      }
+      btn.addEventListener('click', async () => {
+        if (p.id === workspaceData.activePlanId) {
+          planMenu.classList.add('hidden');
+          return;
+        }
+        workspaceData.activePlanId = p.id;
+        syncActiveChartRef();
+        planMenu.classList.add('hidden');
+        renderChart();
+        fitToViewport();
+        await persistData(true);
+        showToast(`สลับไปที่ "${p.name}" แล้ว`);
+      });
+      planListEl.appendChild(btn);
+    });
+  }
+
+  function openPlanModal(mode) {
+    planModalMode = mode;
+    const active = getActivePlan();
+    if (mode === 'rename') {
+      planModalTitle.textContent = 'เปลี่ยนชื่อแพลน';
+      inputPlanName.value = active ? active.name : '';
+    } else if (mode === 'duplicate') {
+      planModalTitle.textContent = 'สร้างแพลนใหม่ (คัดลอกจากแพลนนี้)';
+      inputPlanName.value = `แผนสำรอง ${workspaceData.plans.length + 1}`;
+    } else {
+      planModalTitle.textContent = 'สร้างแพลนใหม่ (เริ่มจากค่าเริ่มต้น)';
+      inputPlanName.value = `แผนใหม่ ${workspaceData.plans.length + 1}`;
+    }
+    planModal.classList.remove('hidden');
+    setTimeout(() => {
+      inputPlanName.focus();
+      inputPlanName.select();
+    }, 40);
+  }
+
+  function closePlanModal() {
+    if (planModal) planModal.classList.add('hidden');
+  }
+
   async function loadInitialData() {
     if (window.smoAPI && window.smoAPI.loadData) {
       try {
         const res = await window.smoAPI.loadData();
-        if (res && res.ok && res.data && res.data.president) {
-          return ensureChartMeta(res.data);
+        if (res && res.ok && res.data) {
+          return normalizeWorkspace(res.data);
         }
       } catch (_) {}
     }
@@ -511,19 +614,19 @@
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.president) return ensureChartMeta(parsed);
+        if (parsed) return normalizeWorkspace(parsed);
       }
     } catch (_) {}
-    return ensureChartMeta(deepClone(window.DEFAULT_CHART_DATA));
+    return normalizeWorkspace(null);
   }
 
   async function persistData(silent = false) {
-    if (isExportMode) return;
+    if (isExportMode || !workspaceData) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(chartData));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(workspaceData));
     } catch (_) {}
     if (window.smoAPI && window.smoAPI.saveData) {
-      const res = await window.smoAPI.saveData(chartData);
+      const res = await window.smoAPI.saveData(workspaceData);
       if (res && res.ok && !silent) {
         showToast('บันทึกข้อมูลอัตโนมัติแล้ว');
       }
@@ -623,10 +726,20 @@
       img.src = member.photo;
       img.alt = member.name || '';
       body.appendChild(img);
+    } else {
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'card-person-icon';
+      iconWrap.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>`;
+      body.appendChild(iconWrap);
     }
 
     const infoWrap = document.createElement('div');
     infoWrap.className = 'card-info';
+
+    const posEl = document.createElement('div');
+    posEl.className = 'member-pos';
+    posEl.textContent = member.position || 'ตำแหน่ง';
+    infoWrap.appendChild(posEl);
 
     const nameEl = document.createElement('div');
     nameEl.className = 'member-name';
@@ -832,6 +945,9 @@
       header.className = 'dept-header';
       header.dataset.deptIdx = String(deptIdx);
       header.dataset.deptId = dept.id;
+      const accentColor = CORPORATE_PALETTE[deptIdx % CORPORATE_PALETTE.length];
+      header.style.setProperty('--dept-accent', accentColor);
+      header.dataset.accent = accentColor;
 
       const thSpan = document.createElement('span');
       thSpan.className = 'dept-name-th';
@@ -922,14 +1038,15 @@
     const hits = [];
     const dots = [];
 
-    const addLine = (x1, y1, x2, y2, stroke = '#7aa7d9', width = 2, structKey = null) => {
-      paths.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" />`);
+    const addLine = (x1, y1, x2, y2, stroke = '#7aa7d9', width = 2, structKey = null, dashed = false) => {
+      const dashAttr = dashed ? 'stroke-dasharray="4 4"' : '';
+      paths.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${width}" ${dashAttr} stroke-linecap="round" />`);
       if (structKey && !isExportMode) {
         hits.push(`<line class="structural-hit" data-struct-key="${structKey}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="transparent" stroke-width="14" stroke-linecap="round" />`);
       }
     };
 
-    const addDot = (x, y, fill = '#cbe4ff', r = 3.2) => {
+    const addDot = (x, y, fill = '#cbe4ff', r = 4.6) => {
       dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${fill}" />`);
     };
 
@@ -938,110 +1055,118 @@
     const deptHeaderEls = Array.from(departmentsRow.querySelectorAll('.dept-header'));
 
     const lightBg = isLightBackground();
-    const execLineColor = lightBg ? '#334155' : '#8ab7e8';
-    const execDotColor = lightBg ? '#0f172a' : '#dceeff';
-    const deptPalette = lightBg
-      ? ['#b45309', '#1d4ed8', '#7e22ce', '#047857', '#be123c']
-      : ['#d6b36a', '#60a5fa', '#c084fc', '#34d399', '#fb7185'];
+    const execLineColor = lightBg ? '#64748b' : '#94a3b8';
+    const deptPalette = CORPORATE_PALETTE;
 
-    // 1. President -> Executives
+    // 1. President -> Executives (Thin formal gray orthogonal lines + bold colored circular node dots)
     if (presEl && execEls.length > 0) {
       const pRect = getRelativeRect(presEl);
       const visibleExecs = execEls
-        .map((el, i) => ({ rect: getRelativeRect(el), key: `exec:${i}` }))
+        .map((el, i) => ({ rect: getRelativeRect(el), key: `exec:${i}`, color: CORPORATE_PALETTE[i % CORPORATE_PALETTE.length] }))
         .filter((item) => !hiddenSet.has(item.key));
 
       if (visibleExecs.length > 0) {
         const busY = pRect.bottom + (visibleExecs[0].rect.top - pRect.bottom) / 2;
-        addLine(pRect.cx, pRect.bottom, pRect.cx, busY, execLineColor, 2.2);
-        addDot(pRect.cx, busY, execDotColor, 3.5);
+        addLine(pRect.cx, pRect.bottom, pRect.cx, busY, execLineColor, 1.8);
 
         const xs = [pRect.cx, ...visibleExecs.map((v) => v.rect.cx)];
-        addLine(Math.min(...xs), busY, Math.max(...xs), busY, execLineColor, 2.2);
+        addLine(Math.min(...xs), busY, Math.max(...xs), busY, execLineColor, 1.8);
 
-        visibleExecs.forEach(({ rect: er, key }) => {
-          addLine(er.cx, busY, er.cx, er.top, execLineColor, 2.2, key);
-          addDot(er.cx, er.top, execDotColor, 3);
+        visibleExecs.forEach(({ rect: er, key, color }) => {
+          addLine(er.cx, busY, er.cx, er.top, execLineColor, 1.8, key);
+          addDot(er.cx, er.top, color, 5.2);
         });
       }
     }
 
-    // 2. Executives -> Assistants (L-shape from bottom-left of exec into left side of assistant)
-    execEls.forEach((exEl) => {
+    // 2. Executives -> Assistants (Colored dashed line + circular dots)
+    execEls.forEach((exEl, exArrIdx) => {
       const exIdx = exEl.dataset.execIdx;
       const subEls = Array.from(executivesRow.querySelectorAll(`.member-card.size-assistant[data-parent-exec-idx="${exIdx}"]`))
         .filter((subEl) => !hiddenSet.has(`sub:${subEl.dataset.memberId}`));
       if (subEls.length === 0) return;
 
       const exRect = getRelativeRect(exEl);
-      const isInviting = exEl.classList.contains('status-inviting');
-      const strokeColor = isInviting ? (lightBg ? '#059669' : '#5eead4') : execLineColor;
+      const strokeColor = CORPORATE_PALETTE[exArrIdx % CORPORATE_PALETTE.length];
       const stemX = exRect.left + 16;
 
       const lastSubRect = getRelativeRect(subEls[subEls.length - 1]);
-      addLine(stemX, exRect.bottom, stemX, lastSubRect.cy, strokeColor, 2);
+      addLine(stemX, exRect.bottom, stemX, lastSubRect.cy, strokeColor, 2, null, true);
+      addDot(stemX, exRect.bottom, strokeColor, 4.6);
 
       subEls.forEach((subEl) => {
         const sr = getRelativeRect(subEl);
         const key = `sub:${subEl.dataset.memberId}`;
-        addLine(stemX, sr.cy, sr.left, sr.cy, strokeColor, 2, key);
-        addDot(sr.left, sr.cy, strokeColor, 3.2);
+        addLine(stemX, sr.cy, sr.left, sr.cy, strokeColor, 2, key, true);
+        addDot(sr.left, sr.cy, strokeColor, 4.6);
       });
     });
 
-    // 3. Executives -> Departments (Dynamic multi-parent orthogonal bus lines)
+    // 3. Executives -> Departments (Dynamic multi-parent orthogonal bus lines + colored dots)
     if (execEls.length > 0 && deptHeaderEls.length > 0) {
       const execRectById = new Map();
-      execEls.forEach((el) => {
-        execRectById.set(el.dataset.memberId, getRelativeRect(el));
+      execEls.forEach((el, i) => {
+        execRectById.set(el.dataset.memberId, { rect: getRelativeRect(el), color: CORPORATE_PALETTE[i % CORPORATE_PALETTE.length] });
       });
       const deptRectById = new Map();
       deptHeaderEls.forEach((el) => {
-        deptRectById.set(el.dataset.deptId, getRelativeRect(el));
+        deptRectById.set(el.dataset.deptId, { rect: getRelativeRect(el), color: el.dataset.accent || '#2563eb' });
       });
 
       const firstDeptTop = getRelativeRect(deptHeaderEls[0]).top;
-      const groups = new Map(); // execId -> [{ deptId, rect }]
+      const groups = new Map();
 
       (chartData.departments || []).forEach((dept) => {
-        const dRect = deptRectById.get(dept.id);
-        if (!dRect) return;
+        const dInfo = deptRectById.get(dept.id);
+        if (!dInfo) return;
         const parentIds = Array.isArray(dept.parentExecIds) ? dept.parentExecIds : [];
         parentIds.forEach((execId) => {
           if (!execRectById.has(execId)) return;
           if (!groups.has(execId)) groups.set(execId, []);
-          groups.get(execId).push({ deptId: dept.id, rect: dRect });
+          groups.get(execId).push({ deptId: dept.id, rect: dInfo.rect, deptColor: dInfo.color });
         });
       });
 
       const activeExecIds = Array.from(groups.keys());
-      const centerExecId = chartData.executives[Math.floor(chartData.executives.length / 2)]?.id;
-
       activeExecIds.forEach((execId, laneIdx) => {
-        const exRect = execRectById.get(execId);
+        const exInfo = execRectById.get(execId);
         const targets = groups.get(execId);
-        if (!exRect || !targets || targets.length === 0) return;
+        if (!exInfo || !targets || targets.length === 0) return;
 
-        const color = execId === centerExecId
-          ? deptPalette[0]
-          : deptPalette[(laneIdx + 1) % deptPalette.length];
-        const dotColor = lightBg ? color : '#fff4d4';
+        const exRect = exInfo.rect;
+        const color = activeExecIds.length === 1 ? execLineColor : exInfo.color;
         const busY = firstDeptTop - 18 - laneIdx * 10;
 
-        // Vertical trunk from executive down to its horizontal bus lane
-        addLine(exRect.cx, exRect.bottom, exRect.cx, busY, color, 2.2);
-        addDot(exRect.cx, busY, dotColor, 3.4);
+        addLine(exRect.cx, exRect.bottom, exRect.cx, busY, color, 1.8);
+        addDot(exRect.cx, exRect.bottom, exInfo.color, 4.6);
 
         const xs = [exRect.cx, ...targets.map((t) => t.rect.cx)];
-        addLine(Math.min(...xs), busY, Math.max(...xs), busY, color, 2.2);
+        addLine(Math.min(...xs), busY, Math.max(...xs), busY, color, 1.8);
 
-        targets.forEach(({ deptId, rect: dr }) => {
+        targets.forEach(({ deptId, rect: dr, deptColor }) => {
           const structKey = `deptLink:${execId}:${deptId}`;
-          addLine(dr.cx, busY, dr.cx, dr.top, color, 2, structKey);
-          addDot(dr.cx, dr.top, dotColor, 2.8);
+          addLine(dr.cx, busY, dr.cx, dr.top, color, 1.8, structKey);
+          addDot(dr.cx, dr.top, deptColor, 4.6);
         });
       });
     }
+
+    // 4. Department Header -> Department Members (Vertical dotted colored chain with circular dots)
+    const deptCols = Array.from(departmentsRow.querySelectorAll('.dept-col'));
+    deptCols.forEach((col, colIdx) => {
+      const header = col.querySelector('.dept-header');
+      const cards = Array.from(col.querySelectorAll('.member-card.size-dept'));
+      if (!header || cards.length === 0) return;
+      const accent = header.dataset.accent || CORPORATE_PALETTE[colIdx % CORPORATE_PALETTE.length];
+      let prevRect = getRelativeRect(header);
+      cards.forEach((cardEl) => {
+        const curRect = getRelativeRect(cardEl);
+        addLine(prevRect.cx, prevRect.bottom, curRect.cx, curRect.top, accent, 2, null, true);
+        addDot(prevRect.cx, prevRect.bottom, accent, 3.8);
+        addDot(curRect.cx, curRect.top, accent, 3.8);
+        prevRect = curRect;
+      });
+    });
 
     connectorLayer.innerHTML = paths.join('') + dots.join('') + hits.join('');
     drawCustomLinks(w, h);
@@ -2126,26 +2251,111 @@
       }
     });
 
+    // Plan Switcher dropdown & Multi-Plan actions
+    if (btnPlanSwitcher && planMenu) {
+      btnPlanSwitcher.addEventListener('click', (e) => {
+        e.stopPropagation();
+        moreMenu.classList.add('hidden');
+        if (bgMenu) bgMenu.classList.add('hidden');
+        planMenu.classList.toggle('hidden');
+      });
+      planMenu.addEventListener('click', (e) => e.stopPropagation());
+    }
+
+    const btnPlanDup = document.getElementById('btn-plan-duplicate');
+    const btnPlanNewDef = document.getElementById('btn-plan-new-default');
+    const btnPlanRename = document.getElementById('btn-plan-rename');
+    const btnPlanDelete = document.getElementById('btn-plan-delete');
+
+    if (btnPlanDup) btnPlanDup.addEventListener('click', () => { planMenu.classList.add('hidden'); openPlanModal('duplicate'); });
+    if (btnPlanNewDef) btnPlanNewDef.addEventListener('click', () => { planMenu.classList.add('hidden'); openPlanModal('new-default'); });
+    if (btnPlanRename) btnPlanRename.addEventListener('click', () => { planMenu.classList.add('hidden'); openPlanModal('rename'); });
+    if (btnPlanDelete) {
+      btnPlanDelete.addEventListener('click', async () => {
+        planMenu.classList.add('hidden');
+        if (!workspaceData || workspaceData.plans.length <= 1) {
+          showToast('ต้องมีอย่างน้อย 1 แพลน ไม่สามารถลบแพลนสุดท้ายได้');
+          return;
+        }
+        const active = getActivePlan();
+        const ok = window.confirm(`ต้องการลบแพลน "${active.name}" ใช่หรือไม่?`);
+        if (!ok) return;
+        workspaceData.plans = workspaceData.plans.filter((p) => p.id !== active.id);
+        workspaceData.activePlanId = workspaceData.plans[0].id;
+        syncActiveChartRef();
+        renderChart();
+        fitToViewport();
+        await persistData(true);
+        showToast(`ลบแพลน "${active.name}" แล้ว`);
+      });
+    }
+
+    if (planForm) {
+      planForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = inputPlanName.value.trim();
+        if (!name || !workspaceData) return;
+
+        if (planModalMode === 'rename') {
+          const active = getActivePlan();
+          if (active) active.name = name;
+          showToast(`เปลี่ยนชื่อแพลนเป็น "${name}" แล้ว`);
+        } else if (planModalMode === 'duplicate') {
+          const newId = uid('plan');
+          workspaceData.plans.push({
+            id: newId,
+            name,
+            data: ensureChartMeta(deepClone(chartData))
+          });
+          workspaceData.activePlanId = newId;
+          showToast(`สร้างแพลน "${name}" (คัดลอก) แล้ว`);
+        } else {
+          const newId = uid('plan');
+          workspaceData.plans.push({
+            id: newId,
+            name,
+            data: ensureChartMeta(deepClone(window.DEFAULT_CHART_DATA))
+          });
+          workspaceData.activePlanId = newId;
+          showToast(`สร้างแพลนใหม่ "${name}" แล้ว`);
+        }
+
+        closePlanModal();
+        syncActiveChartRef();
+        renderChart();
+        fitToViewport();
+        await persistData(true);
+      });
+      document.getElementById('plan-modal-close').addEventListener('click', closePlanModal);
+      document.getElementById('btn-cancel-plan').addEventListener('click', closePlanModal);
+      planModal.addEventListener('click', (e) => {
+        if (e.target === planModal) closePlanModal();
+      });
+    }
+
     // Dropdown menu
     moreMenuBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (bgMenu) bgMenu.classList.add('hidden');
+      if (planMenu) planMenu.classList.add('hidden');
       moreMenu.classList.toggle('hidden');
     });
     document.addEventListener('click', () => {
       moreMenu.classList.add('hidden');
       if (bgMenu) bgMenu.classList.add('hidden');
+      if (planMenu) planMenu.classList.add('hidden');
     });
 
-    // Export JSON (Electron OR iPad/Web Share/Download)
+    // Export JSON (saves entire multi-plan workspace)
     document.getElementById('btn-export-json').addEventListener('click', async () => {
+      const payload = workspaceData || chartData;
       if (window.smoAPI && window.smoAPI.exportJSON) {
-        const res = await window.smoAPI.exportJSON(chartData);
-        if (res && res.ok) showToast('สำรองไฟล์ข้อมูล JSON เรียบร้อยแล้ว');
+        const res = await window.smoAPI.exportJSON(payload);
+        if (res && res.ok) showToast('สำรองไฟล์ข้อมูล JSON (ทุกแพลน) เรียบร้อยแล้ว');
         return;
       }
       const filename = `smo-election-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      const blob = new Blob([JSON.stringify(chartData, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const file = new File([blob], filename, { type: 'application/json' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
@@ -2165,7 +2375,28 @@
       showToast('ดาวน์โหลดไฟล์สำรอง JSON เรียบร้อยแล้ว');
     });
 
-    // Import JSON (Electron OR iPad/Web file picker)
+    // Import JSON (supports both single-plan and multi-plan JSON)
+    const applyImportedJson = async (parsed) => {
+      if (parsed && parsed.version === 2 && Array.isArray(parsed.plans) && parsed.plans.length > 0) {
+        workspaceData = normalizeWorkspace(parsed);
+        syncActiveChartRef();
+        renderChart();
+        fitToViewport();
+        await persistData(true);
+        showToast(`นำเข้าข้อมูลครบ ${workspaceData.plans.length} แพลนเรียบร้อยแล้ว`);
+      } else if (parsed && parsed.president) {
+        const active = getActivePlan();
+        if (active) active.data = ensureChartMeta(parsed);
+        syncActiveChartRef();
+        renderChart();
+        fitToViewport();
+        await persistData(true);
+        showToast('นำเข้าข้อมูลลงในแพลนปัจจุบันเรียบร้อยแล้ว');
+      } else {
+        showToast('ไฟล์ JSON ไม่ถูกต้อง');
+      }
+    };
+
     const inputImportJsonFile = document.getElementById('input-import-json-file');
     if (inputImportJsonFile) {
       inputImportJsonFile.addEventListener('change', async (e) => {
@@ -2173,15 +2404,7 @@
         if (!file) return;
         try {
           const text = await file.text();
-          const parsed = JSON.parse(text);
-          if (parsed && parsed.president) {
-            chartData = ensureChartMeta(parsed);
-            renderChart();
-            await persistData(true);
-            showToast('นำเข้าข้อมูลแผนผังเรียบร้อยแล้ว');
-          } else {
-            showToast('ไฟล์ JSON ไม่ถูกต้อง');
-          }
+          await applyImportedJson(JSON.parse(text));
         } catch (_) {
           showToast('ไม่สามารถอ่านไฟล์ JSON ได้');
         }
@@ -2192,11 +2415,8 @@
     document.getElementById('btn-import-json').addEventListener('click', async () => {
       if (window.smoAPI && window.smoAPI.importJSON) {
         const res = await window.smoAPI.importJSON();
-        if (res && res.ok && res.data && res.data.president) {
-          chartData = ensureChartMeta(res.data);
-          renderChart();
-          await persistData(true);
-          showToast('นำเข้าข้อมูลแผนผังเรียบร้อยแล้ว');
+        if (res && res.ok && res.data) {
+          await applyImportedJson(res.data);
         } else if (res && !res.canceled) {
           showToast('ไฟล์ JSON ไม่ถูกต้อง');
         }
@@ -2205,14 +2425,16 @@
       if (inputImportJsonFile) inputImportJsonFile.click();
     });
 
-    // Reset default
+    // Reset default (current plan only)
     document.getElementById('btn-reset-default').addEventListener('click', async () => {
-      const ok = window.confirm('ต้องการรีเซ็ตข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้นตามภาพต้นฉบับใช่หรือไม่?');
+      const active = getActivePlan();
+      const ok = window.confirm(`ต้องการรีเซ็ตแพลน "${active ? active.name : 'ปัจจุบัน'}" กลับเป็นค่าเริ่มต้นใช่หรือไม่?`);
       if (!ok) return;
-      chartData = deepClone(window.DEFAULT_CHART_DATA);
+      if (active) active.data = ensureChartMeta(deepClone(window.DEFAULT_CHART_DATA));
+      syncActiveChartRef();
       renderChart();
       await persistData(true);
-      showToast('รีเซ็ตข้อมูลเป็นค่าเริ่มต้นแล้ว');
+      showToast('รีเซ็ตแพลนปัจจุบันเป็นค่าเริ่มต้นแล้ว');
     });
 
     // Member Modal status selector
@@ -2420,8 +2642,10 @@
         closeLinkModal();
         closeManageLinksModal();
         closeCropModal();
+        closePlanModal();
         moreMenu.classList.add('hidden');
         if (bgMenu) bgMenu.classList.add('hidden');
+        if (planMenu) planMenu.classList.add('hidden');
         if (isLinkMode) setLinkMode(false);
       }
     });
@@ -2472,7 +2696,8 @@
       return;
     }
 
-    chartData = await loadInitialData();
+    workspaceData = await loadInitialData();
+    syncActiveChartRef();
     bindEvents();
     renderChart();
     fitToViewport();
