@@ -1152,7 +1152,7 @@ body.link-mode-active .dept-header:hover {
 .level-president {
   display: flex;
   justify-content: center;
-  margin-bottom: 30px;
+  margin-bottom: 34px;
 }
 
 .level-executives {
@@ -1161,61 +1161,61 @@ body.link-mode-active .dept-header:hover {
   align-items: flex-start;
   gap: 28px;
   width: 100%;
-  margin-bottom: 34px;
+  margin-bottom: 40px;
 }
 
 .exec-column {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: 22px;
 }
 
 .exec-children {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   padding-left: 36px;
 }
 
 .level-departments {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 10px;
+  gap: 11px;
   width: 100%;
   align-items: start;
-  margin-bottom: 20px;
+  margin-bottom: 26px;
 }
 
 .dept-col {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 20px;
   min-width: 0;
 }
 
 /* ===================== DEPARTMENT HEADER (FORMAL CORPORATE) ===================== */
 .dept-header {
   position: relative;
-  min-height: 58px;
+  height: 68px;
   padding: 10px 8px 8px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, #ffffff 0%, #f3f5f9 100%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  border-top: 4px solid var(--dept-accent, #2563eb);
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7f9fc 100%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-top: 5px solid var(--dept-accent, #2563eb);
   box-shadow:
-    0 8px 20px rgba(15, 23, 42, 0.1),
-    0 2px 5px rgba(15, 23, 42, 0.06);
+    0 8px 20px rgba(15, 23, 42, 0.09),
+    0 2px 4px rgba(15, 23, 42, 0.05);
   color: #0f172a;
-  line-height: 1.22;
+  line-height: 1.2;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   word-break: keep-all;
@@ -1224,12 +1224,12 @@ body.link-mode-active .dept-header:hover {
 .dept-header:hover {
   transform: translateY(-2px);
   box-shadow:
-    0 12px 26px rgba(15, 23, 42, 0.16),
+    0 12px 26px rgba(15, 23, 42, 0.15),
     0 3px 8px rgba(15, 23, 42, 0.08);
 }
 
 .dept-name-th {
-  font-size: 12.5px;
+  font-size: 12.2px;
   font-weight: 700;
   color: #0f172a;
 }
@@ -1300,7 +1300,7 @@ body.link-mode-active .dept-header:hover {
 .dept-members {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 22px;
 }
 
 .dept-add-btn {
@@ -1329,28 +1329,28 @@ body.link-mode-active .dept-header:hover {
 /* ===================== MEMBER CARDS (FORMAL CORPORATE WHITE) ===================== */
 .member-card {
   position: relative;
-  border-radius: 11px;
+  border-radius: 12px;
   overflow: visible;
   cursor: pointer;
   transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.18s ease;
   display: flex;
   flex-direction: column;
   text-align: left;
-  background: linear-gradient(180deg, #ffffff 0%, #f4f6fa 100%);
-  border: 1px solid rgba(255, 255, 255, 0.96);
+  background: linear-gradient(180deg, #ffffff 0%, #f6f8fc 100%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
   box-shadow:
-    0 10px 24px rgba(15, 23, 42, 0.11),
-    0 2px 6px rgba(15, 23, 42, 0.06);
+    0 10px 24px rgba(15, 23, 42, 0.1),
+    0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
 .member-card::after {
   content: '';
   position: absolute;
-  top: 6px;
-  bottom: 6px;
+  top: 0;
+  bottom: 0;
   right: 0;
-  width: 8px;
-  border-radius: 4px 0 0 4px;
+  width: 9px;
+  border-radius: 0 11px 11px 0;
   background: var(--card-accent, #2563eb);
 }
 
@@ -1361,8 +1361,8 @@ body.link-mode-active .dept-header:hover {
 .member-card:hover {
   transform: translateY(-3px);
   box-shadow:
-    0 14px 30px rgba(15, 23, 42, 0.16),
-    0 4px 10px rgba(15, 23, 42, 0.08);
+    0 14px 30px rgba(15, 23, 42, 0.15),
+    0 4px 10px rgba(15, 23, 42, 0.07);
 }
 
 .member-card.dimmed {
@@ -1374,32 +1374,34 @@ body.link-mode-active .dept-header:hover {
   box-shadow: 0 0 0 3px #f59e0b, 0 12px 28px rgba(245, 158, 11, 0.4) !important;
 }
 
-/* Card Sizes */
+/* Uniform Strict Card Sizes for Laser Alignment */
 .member-card.size-president {
-  width: 300px;
-  min-height: 98px;
+  width: 308px;
+  height: 102px;
+  border-top: 4px solid #1e293b;
 }
 
 .member-card.size-executive {
-  width: 264px;
-  min-height: 98px;
+  width: 268px;
+  height: 102px;
 }
 
 .member-card.size-assistant {
-  width: 224px;
-  min-height: 86px;
+  width: 228px;
+  height: 92px;
 }
 
 .member-card.size-dept {
   width: 100%;
-  min-height: 86px;
+  height: 104px;
   text-align: center;
 }
 
 .member-card.size-dept::after {
-  width: 5px;
-  top: 7px;
-  bottom: 7px;
+  width: 6px;
+  top: 0;
+  bottom: 0;
+  border-radius: 0 11px 11px 0;
 }
 
 .card-top-bar {
@@ -1407,7 +1409,7 @@ body.link-mode-active .dept-header:hover {
 }
 
 .card-body {
-  padding: 12px 18px 12px 14px;
+  padding: 12px 20px 12px 14px;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -1420,8 +1422,8 @@ body.link-mode-active .dept-header:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 9px 10px 13px 8px;
-  gap: 3px;
+  padding: 8px 10px 8px 6px;
+  gap: 2px;
 }
 
 /* Default Corporate Outline Person Icon */
@@ -1557,9 +1559,9 @@ body.link-mode-active .dept-header:hover {
 }
 
 .member-card.status-vacant {
-  --card-accent: #db2777;
-  background: linear-gradient(180deg, #fff5f7 0%, #ffe4e8 100%);
-  border: 1.5px dashed #e11d48;
+  --card-accent: #e11d48;
+  background: linear-gradient(180deg, #ffffff 0%, #fff5f7 100%);
+  border: 1.5px dashed #fb7185;
 }
 
 /* Confirmed Checkmark Badge */
@@ -1574,58 +1576,68 @@ body.link-mode-active .dept-header:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.38);
 }
 
 .size-president .check-badge {
-  right: 10px;
-  top: 10px;
+  right: 11px;
+  top: 11px;
 }
 
 .size-executive .check-badge,
 .size-assistant .check-badge {
-  right: 14px;
-  bottom: 8px;
+  right: 16px;
+  bottom: 10px;
 }
 
 .size-dept .check-badge {
-  width: 17px;
-  height: 17px;
-  right: 9px;
-  top: 6px;
+  width: 16px;
+  height: 16px;
+  right: 11px;
+  top: 7px;
 }
 
-/* Status Pill Tag at bottom edge */
+/* Status Pill Tag — cleanly inside dept cards so dotted connectors stay unobstructed */
 .status-tag {
   position: absolute;
   left: 50%;
   bottom: -10px;
   transform: translateX(-50%);
-  padding: 2px 9px;
+  padding: 2px 10px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 9.8px;
   font-weight: 600;
   white-space: nowrap;
   letter-spacing: 0.15px;
-  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+}
+
+.size-dept .status-tag {
+  position: static;
+  transform: none;
+  align-self: center;
+  margin-bottom: 7px;
+  margin-top: -2px;
+  padding: 1.5px 9px;
+  box-shadow: none;
 }
 
 .status-tag.inviting {
-  background: #0d9488;
-  color: #ffffff;
-  border: 1px solid #99f6e4;
+  background: #ccfbf1;
+  color: #0f766e;
+  border: 1px solid #5eead4;
 }
 
 .status-tag.deciding {
-  background: #ea580c;
-  color: #ffffff;
-  border: 1px solid #fed7aa;
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fdba74;
 }
 
 .status-tag.vacant {
-  background: #db2777;
-  color: #ffffff;
-  border: 1px solid #fbcfe8;
+  background: #ffe4e6;
+  color: #be123c;
+  border: 1px solid #fda4af;
 }
 
 /* Affiliation Badge on Cards */
