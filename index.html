@@ -4,11 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>แผนผังโครงสร้างทีมสมัครรับเลือกตั้ง สโมสรนักศึกษา</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -77,67 +74,55 @@
     </div>
 
     <div class="toolbar-right">
-      <div class="zoom-controls">
-        <button id="btn-zoom-out" class="icon-btn" title="ซูมออก">−</button>
-        <span id="zoom-percent" class="zoom-percent">100%</span>
-        <button id="btn-zoom-in" class="icon-btn" title="ซูมเข้า">+</button>
-        <button id="btn-zoom-fit" class="zoom-label recenter-btn" title="จัดกึ่งกลางและพอดีหน้าจอ (Recenter)">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
-          </svg>
-          <span>Recenter</span>
-        </button>
-      </div>
       <div class="dropdown-wrap">
         <button id="btn-bg-picker" class="tool-btn" title="เปลี่ยนสีหรือพื้นหลังแผนผัง">
           <span id="bg-swatch-dot" class="bg-swatch-dot"></span>
           <span>พื้นหลัง</span>
         </button>
         <div id="bg-menu" class="dropdown-menu bg-menu hidden">
-          <div class="bg-menu-title">เลือกพื้นหลังแผนผัง</div>
+          <div class="bg-menu-title">พื้นหลังแผนผัง</div>
           <div class="bg-preset-grid" id="bg-preset-grid">
-            <button type="button" class="bg-preset-btn active" data-bg="default" title="ค่าเริ่มต้น (ทางการ เทาอ่อน)">
-              <span class="bg-chip light" style="background:linear-gradient(135deg,#eef1f6,#d7dce6)"></span>
-              <span>ทางการ (หลัก)</span>
+            <button type="button" class="bg-preset-btn active" data-bg="default" title="ค่าเริ่มต้น (Apple Studio)">
+              <span class="bg-chip light" style="background:linear-gradient(135deg,#f5f5f7,#e8e8ed)"></span>
+              <span>สตูดิโอ</span>
             </button>
-            <button type="button" class="bg-preset-btn" data-bg="#ffffff" title="สีขาว">
+            <button type="button" class="bg-preset-btn" data-bg="#ffffff" title="สีขาวบริสุทธิ์">
               <span class="bg-chip light" style="background:#ffffff"></span>
               <span>สีขาว</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#1c1c1e" title="โหมดมืด Apple Dark">
+              <span class="bg-chip" style="background:#1c1c1e"></span>
+              <span>มืด (Dark)</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#050507" title="สีดำสนิท">
+              <span class="bg-chip" style="background:#050507"></span>
+              <span>สีดำ</span>
             </button>
             <button type="button" class="bg-preset-btn" data-bg="#041328" title="น้ำเงินเข้ม">
               <span class="bg-chip" style="background:linear-gradient(135deg,#041328,#0b2a55)"></span>
               <span>น้ำเงินเข้ม</span>
             </button>
-            <button type="button" class="bg-preset-btn" data-bg="#050507" title="สีดำ">
-              <span class="bg-chip" style="background:#050507"></span>
-              <span>สีดำ</span>
-            </button>
-            <button type="button" class="bg-preset-btn" data-bg="#150a2c" title="ม่วงเข้ม">
-              <span class="bg-chip" style="background:linear-gradient(135deg,#150a2c,#2e1065)"></span>
-              <span>ม่วงเข้ม</span>
-            </button>
-            <button type="button" class="bg-preset-btn" data-bg="#041f1a" title="เขียวเข้ม">
-              <span class="bg-chip" style="background:linear-gradient(135deg,#041f1a,#064e3b)"></span>
-              <span>เขียวเข้ม</span>
-            </button>
             <button type="button" class="bg-preset-btn" data-bg="#f5f0e6" title="ครีมอบอุ่น">
               <span class="bg-chip light" style="background:#f5f0e6"></span>
               <span>ครีมอ่อน</span>
             </button>
-            <button type="button" class="bg-preset-btn" data-bg="#e0f2fe" title="ฟ้าอ่อน">
-              <span class="bg-chip light" style="background:#e0f2fe"></span>
+            <button type="button" class="bg-preset-btn" data-bg="#eef6ff" title="ฟ้าอ่อน">
+              <span class="bg-chip light" style="background:#eef6ff"></span>
               <span>ฟ้าอ่อน</span>
             </button>
-            <button type="button" class="bg-preset-btn" data-bg="#1e293b" title="เทาเข้ม">
-              <span class="bg-chip" style="background:#1e293b"></span>
-              <span>เทาเข้ม</span>
+            <button type="button" class="bg-preset-btn" data-bg="#f5f3ff" title="ม่วงอ่อน">
+              <span class="bg-chip light" style="background:#f5f3ff"></span>
+              <span>ม่วงอ่อน</span>
+            </button>
+            <button type="button" class="bg-preset-btn" data-bg="#ecfdf5" title="เขียวอ่อน">
+              <span class="bg-chip light" style="background:#ecfdf5"></span>
+              <span>เขียวอ่อน</span>
             </button>
           </div>
           <div class="dropdown-divider"></div>
           <label class="bg-custom-row">
-            <span>เลือกสีเอง:</span>
-            <input id="input-bg-color" type="color" value="#041328" />
+            <span>เลือกสีเอง</span>
+            <input id="input-bg-color" type="color" value="#f5f5f7" />
           </label>
           <div class="bg-image-row">
             <input id="input-bg-image" type="file" accept="image/*" class="hidden" />
@@ -148,20 +133,20 @@
       </div>
       <button id="btn-add-dept" class="tool-btn" title="เพิ่มฝ่ายใหม่">+ เพิ่มฝ่าย</button>
       <button id="btn-export-png" class="tool-btn primary" title="บันทึกแผนผังเป็นไฟล์รูปภาพ PNG ความละเอียดสูง">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="7 10 12 15 17 10"></polyline>
           <line x1="12" y1="15" x2="12" y2="3"></line>
         </svg>
-        <span>บันทึกภาพ PNG</span>
+        <span>บันทึก PNG</span>
       </button>
       <div class="dropdown-wrap">
-        <button id="btn-more-menu" class="icon-btn" title="ตัวเลือกเพิ่มเติม (สำรอง/นำเข้าข้อมูล)">⋮</button>
+        <button id="btn-more-menu" class="icon-btn more-btn" title="ตัวเลือกเพิ่มเติม (สำรอง/นำเข้าข้อมูล)">⋯</button>
         <div id="more-menu" class="dropdown-menu hidden">
           <button id="btn-export-json">สำรองข้อมูล (Export JSON)</button>
           <button id="btn-import-json">นำเข้าข้อมูล (Import JSON)</button>
           <div class="dropdown-divider"></div>
-          <button id="btn-reset-default" class="danger-item">รีเซ็ตเป็นข้อมูลเริ่มต้น</button>
+          <button id="btn-reset-default" class="danger-item">รีเซ็ตแพลนปัจจุบัน</button>
         </div>
       </div>
     </div>
@@ -419,6 +404,21 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Floating Apple Freeform-Style Zoom & Recenter Capsule -->
+    <div class="floating-zoom-capsule zoom-controls" id="floating-zoom-capsule">
+      <button id="btn-zoom-out" class="icon-btn" title="ซูมออก (Ctrl/Cmd −)">−</button>
+      <span id="zoom-percent" class="zoom-percent">100%</span>
+      <button id="btn-zoom-in" class="icon-btn" title="ซูมเข้า (Ctrl/Cmd +)">+</button>
+      <span class="capsule-sep"></span>
+      <button id="btn-zoom-fit" class="zoom-label recenter-btn" title="จัดกึ่งกลางและพอดีหน้าจอ (Ctrl/Cmd 0)">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
+        </svg>
+        <span>Recenter</span>
+      </button>
     </div>
   </main>
 

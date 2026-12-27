@@ -15,7 +15,7 @@ function createWindow() {
     height: 860,
     minWidth: 1024,
     minHeight: 680,
-    backgroundColor: '#041226',
+    backgroundColor: '#f5f5f7',
     title: 'แผนผังโครงสร้างทีมสมัครรับเลือกตั้ง สโมสรนักศึกษา',
     autoHideMenuBar: true,
     webPreferences: {
@@ -123,7 +123,7 @@ ipcMain.handle('png:export', async (_event, { data, showAffiliationView = true, 
       paintWhenInitiallyHidden: true,
       frame: false,
       transparent: false,
-      backgroundColor: '#041226',
+      backgroundColor: '#f5f5f7',
       enableLargerThanScreen: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),

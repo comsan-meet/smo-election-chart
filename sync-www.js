@@ -17,6 +17,16 @@ if (fs.existsSync(htmlToImageSrc)) {
   fs.copyFileSync(htmlToImageSrc, path.join(vendorWwwDir, 'html-to-image.js'));
 }
 
+// Copy bundled local fonts (Mitr) into www/assets/fonts/Mitr
+const fontsSrcDir = path.join(rootDir, 'assets', 'fonts', 'Mitr');
+const fontsWwwDir = path.join(wwwDir, 'assets', 'fonts', 'Mitr');
+if (fs.existsSync(fontsSrcDir)) {
+  fs.mkdirSync(fontsWwwDir, { recursive: true });
+  for (const fontFile of fs.readdirSync(fontsSrcDir)) {
+    fs.copyFileSync(path.join(fontsSrcDir, fontFile), path.join(fontsWwwDir, fontFile));
+  }
+}
+
 // Copy web app assets into www/ for Capacitor iOS
 const files = ['index.html', 'styles.css', 'app.js', 'default-data.js'];
 for (const file of files) {
@@ -27,4 +37,4 @@ for (const file of files) {
   }
 }
 
-console.log('Synced web assets to www/ and vendor/ successfully.');
+console.log('Synced web assets, vendor, and Mitr fonts to www/ successfully.');

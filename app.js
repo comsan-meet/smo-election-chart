@@ -2,7 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'smo_election_chart_v1';
-  const CORPORATE_PALETTE = ['#f59e0b', '#db2777', '#7c3aed', '#0891b2', '#65a30d'];
+  const CORPORATE_PALETTE = ['#007aff', '#af52de', '#ff9500', '#00a896', '#ff2d55'];
   const AFFILIATION_LABELS = {
     smo: 'สโมสร',
     comsan: 'คมสัน',
@@ -264,23 +264,29 @@
     chartStage.classList.toggle('theme-light', isLightBackground());
     viewport.classList.toggle('theme-custom', !isDefault);
 
-    let bgCss = 'radial-gradient(circle at 50% 30%, #f1f3f8 0%, #dfe3ec 65%, #d3d8e3 100%)';
+    let exportBgCss = 'linear-gradient(180deg, #f5f5f7 0%, #ebedf2 100%)';
     if (bg.image) {
-      bgCss = `#dfe3ec url("${bg.image}") center/cover no-repeat`;
+      exportBgCss = `#f5f5f7 url("${bg.image}") center/cover no-repeat`;
+      viewport.style.background = exportBgCss;
     } else if (!isDefault) {
-      bgCss = bg.value;
+      exportBgCss = bg.value;
+      viewport.style.background = bg.value;
+    } else {
+      // Apple Freeform subtle dot-grid canvas in interactive view
+      viewport.style.background = '';
+      viewport.style.backgroundColor = '#f5f5f7';
+      viewport.style.backgroundImage = 'radial-gradient(rgba(0, 0, 0, 0.065) 1px, transparent 1px)';
+      viewport.style.backgroundSize = '24px 24px';
     }
 
-    // Apply full-bleed background to viewport so zooming out always keeps the background seamless
-    viewport.style.background = bgCss;
-    // In export mode (or html-to-image), apply directly to chartStage too
-    chartStage.style.background = document.body.classList.contains('export-mode') ? bgCss : 'transparent';
+    // In export mode (or html-to-image), apply clean solid/gradient background directly to chartStage
+    chartStage.style.background = document.body.classList.contains('export-mode') ? exportBgCss : 'transparent';
 
     if (bgSwatchDot) {
       if (bg.image) {
         bgSwatchDot.style.background = `url("${bg.image}") center/cover`;
       } else if (isDefault) {
-        bgSwatchDot.style.background = 'linear-gradient(135deg, #eef1f6, #cbd5e1)';
+        bgSwatchDot.style.background = 'linear-gradient(135deg, #f5f5f7, #d2d2d7)';
       } else {
         bgSwatchDot.style.background = bg.value;
       }
@@ -1245,12 +1251,12 @@
         const lx = 0.25 * x1 + 0.5 * mx + 0.25 * x2;
         const ly = 0.25 * y1 + 0.5 * my + 0.25 * y2;
         const text = link.label.trim();
-        const boxW = Math.max(54, text.length * 7.8 + 20);
-        const boxH = 22;
+        const boxW = Math.max(58, text.length * 7.8 + 22);
+        const boxH = 24;
         parts.push(`
           <g class="custom-link-label-group" data-link-id="${link.id}">
-            <rect x="${(lx - boxW / 2).toFixed(1)}" y="${(ly - boxH / 2).toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH}" rx="11" fill="#071934" stroke="${color}" stroke-width="1.5" />
-            <text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="11.5" font-weight="600" font-family="Prompt, Noto Sans Thai, sans-serif">${escapeXml(text)}</text>
+            <rect x="${(lx - boxW / 2).toFixed(1)}" y="${(ly - boxH / 2).toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH}" rx="12" fill="#ffffff" stroke="${color}" stroke-width="1.5" />
+            <text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" fill="#1d1d1f" font-size="11.5" font-weight="500" font-family="Mitr, -apple-system, sans-serif">${escapeXml(text)}</text>
           </g>
         `);
       }
@@ -2220,7 +2226,7 @@
             width: 1920,
             height: Math.max(1080, chartStage.scrollHeight),
             pixelRatio: 2,
-            backgroundColor: '#041226'
+            backgroundColor: '#f5f5f7'
           });
           if (!blob) throw new Error('สร้างไฟล์ภาพไม่สำเร็จ');
 
@@ -2644,8 +2650,35 @@
       if (e.target === headerModal) closeHeaderModal();
     });
 
-    // Keyboard Escape to close modals or exit link mode
+    // Apple HIG Keyboard Shortcuts (Cmd/Ctrl+F, Cmd/Ctrl+0, Cmd/Ctrl+±, Escape)
     document.addEventListener('keydown', (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        if (searchInput) {
+          searchInput.focus();
+          searchInput.select();
+        }
+        return;
+      }
+      if (mod && e.key === '0') {
+        e.preventDefault();
+        fitToViewport();
+        showToast('จัดกึ่งกลางแผนผังแล้ว', 1200);
+        return;
+      }
+      if (mod && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        isFitMode = false;
+        applyZoom(currentZoom + 0.12);
+        return;
+      }
+      if (mod && e.key === '-') {
+        e.preventDefault();
+        isFitMode = false;
+        applyZoom(currentZoom - 0.12);
+        return;
+      }
       if (e.key === 'Escape') {
         closeMemberModal();
         closeDeptModal();
