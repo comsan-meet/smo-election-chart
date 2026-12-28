@@ -7,7 +7,8 @@
     "start": "electron .",
     "sync:www": "node sync-www.js",
     "cap:sync": "node sync-www.js && npx cap sync ios",
-    "build": "node sync-www.js && electron-builder --win portable",
+    "build": "node sync-www.js && electron-builder --win nsis",
+    "build:portable": "node sync-www.js && electron-builder --win portable",
     "build:dir": "node sync-www.js && electron-builder --win --dir"
   },
   "author": "SMO Election Team",
@@ -31,19 +32,28 @@
       "app.js",
       "default-data.js",
       "vendor/**/*",
-      "assets/**/*"
+      "assets/**/*",
+      "!node_modules/**/*"
     ],
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SMO Election Chart",
+      "runAfterFinish": true
+    },
     "win": {
       "signAndEditExecutable": false,
       "target": [
         {
-          "target": "portable",
+          "target": "nsis",
           "arch": [
             "x64"
           ]
         }
       ],
-      "artifactName": "SMO-Election-Chart.exe"
+      "artifactName": "SMO-Election-Chart-Setup.exe"
     }
   },
   "dependencies": {

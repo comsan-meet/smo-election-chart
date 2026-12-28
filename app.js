@@ -905,7 +905,16 @@
     if (elLinks) elLinks.textContent = (chartData.customLinks || []).length;
   }
 
-  function renderChart() {
+  let connectorRafId = null;
+  function scheduleConnectors() {
+    if (connectorRafId) cancelAnimationFrame(connectorRafId);
+    connectorRafId = requestAnimationFrame(() => {
+      connectorRafId = null;
+      drawConnectors();
+    });
+  }
+
+  function renderChart(skipScheduleConnectors = false) {
     ensureChartMeta(chartData);
     applyBackground();
     if (legendAffDivider) legendAffDivider.classList.toggle('hidden', !showAffiliationView);
@@ -1025,7 +1034,9 @@
     });
 
     updateSummaryCounts();
-    requestAnimationFrame(drawConnectors);
+    if (!skipScheduleConnectors) {
+      scheduleConnectors();
+    }
   }
 
   function getRelativeRect(el) {
@@ -2744,13 +2755,9 @@
     workspaceData = await loadInitialData();
     syncActiveChartRef();
     bindEvents();
-    renderChart();
+    renderChart(true);
     fitToViewport();
     drawConnectors();
-    requestAnimationFrame(() => {
-      fitToViewport();
-      drawConnectors();
-    });
   }
 
   init();

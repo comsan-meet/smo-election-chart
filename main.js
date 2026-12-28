@@ -4,17 +4,34 @@ const fs = require('fs');
 
 let mainWindow;
 let pendingExportPayload = null;
+let cachedSavedData = undefined; // Pre-warmed on startup for instant IPC response
 
 function getDataFilePath() {
   return path.join(app.getPath('userData'), 'smo-election-data.json');
 }
 
+function prewarmSavedData() {
+  try {
+    const filePath = getDataFilePath();
+    if (fs.existsSync(filePath)) {
+      cachedSavedData = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    } else {
+      cachedSavedData = null;
+    }
+  } catch (_) {
+    cachedSavedData = null;
+  }
+}
+
 function createWindow() {
+  prewarmSavedData();
+
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 860,
     minWidth: 1024,
     minHeight: 680,
+    show: false,
     backgroundColor: '#f5f5f7',
     title: 'แผนผังโครงสร้างทีมสมัครรับเลือกตั้ง สโมสรนักศึกษา',
     autoHideMenuBar: true,
@@ -22,6 +39,12 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false
+    }
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
     }
   });
 
@@ -40,10 +63,15 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-// Load saved org chart data
+// Load saved org chart data (returns pre-warmed cache immediately on first load)
 ipcMain.handle('data:load', async () => {
   try {
     const filePath = getDataFilePath();
+    if (cachedSavedData !== undefined) {
+      const data = cachedSavedData;
+      cachedSavedData = undefined;
+      return { ok: true, data, path: filePath };
+    }
     if (fs.existsSync(filePath)) {
       const raw = fs.readFileSync(filePath, 'utf-8');
       return { ok: true, data: JSON.parse(raw), path: filePath };
@@ -54,11 +82,11 @@ ipcMain.handle('data:load', async () => {
   }
 });
 
-// Save org chart data
+// Save org chart data (async non-blocking write)
 ipcMain.handle('data:save', async (_event, payload) => {
   try {
     const filePath = getDataFilePath();
-    fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf-8');
+    await fs.promises.writeFile(filePath, JSON.stringify(payload, null, 2), 'utf-8');
     return { ok: true, path: filePath };
   } catch (err) {
     return { ok: false, error: err.message };

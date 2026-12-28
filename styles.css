@@ -1,18 +1,4 @@
-/* ===================== BUNDLED LOCAL FONT: MITR ===================== */
-@font-face {
-  font-family: 'Mitr';
-  src: url('assets/fonts/Mitr/Mitr-ExtraLight.ttf') format('truetype');
-  font-weight: 200;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Mitr';
-  src: url('assets/fonts/Mitr/Mitr-Light.ttf') format('truetype');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
+/* ===================== BUNDLED LOCAL FONT: MITR (4 ACTIVE WEIGHTS FOR FAST BOOT) ===================== */
 @font-face {
   font-family: 'Mitr';
   src: url('assets/fonts/Mitr/Mitr-Regular.ttf') format('truetype');
@@ -131,8 +117,8 @@ button, input, textarea {
   min-height: 54px;
   padding: env(safe-area-inset-top, 0px) 16px 0;
   background: var(--glass-bg);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
   border-bottom: 1px solid var(--glass-border);
   display: flex;
   align-items: center;
@@ -593,9 +579,9 @@ button, input, textarea {
 .sub-toolbar {
   min-height: 42px;
   padding: 4px 16px;
-  background: rgba(248, 248, 250, 0.82);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  background: rgba(248, 248, 250, 0.86);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
   border-bottom: 1px solid var(--glass-border);
   display: flex;
   align-items: center;
