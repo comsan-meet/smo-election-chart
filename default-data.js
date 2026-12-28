@@ -1,3 +1,117 @@
+window.CHART_TEMPLATES = {
+  blank: {
+    id: 'tpl-blank',
+    title: 'ผังองค์กรเปล่า',
+    subtitle: 'โครงสร้างเริ่มต้นแบบเป็นกลาง เหมาะสำหรับทุกองค์กร',
+    badge: 'ว่าง',
+    accent: '#007aff',
+    data: {
+      title: 'ผังโครงสร้างองค์กร',
+      subtitle: '',
+      background: { value: 'default', image: '' },
+      president: {
+        id: 'pres-1',
+        position: 'หัวหน้า / ผู้อำนวยการ',
+        name: 'ชื่อหัวหน้า',
+        major: 'สังกัด',
+        year: '1',
+        status: 'confirmed',
+        vacantNote: 'รอเปิดรับสมัคร / สรรหา'
+      },
+      executives: [
+        { id: 'exec-1', position: 'รองหัวหน้าฝ่ายที่ 1', name: 'ชื่อผู้บริหาร 1', major: '', year: '', status: 'confirmed', vacantNote: 'รอเปิดรับสมัคร / สรรหา', children: [] },
+        { id: 'exec-2', position: 'รองหัวหน้าฝ่ายที่ 2', name: 'ชื่อผู้บริหาร 2', major: '', year: '', status: 'confirmed', vacantNote: 'รอเปิดรับสมัคร / สรรหา', children: [] },
+        { id: 'exec-3', position: 'เลขานุการ / การเงิน', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา', children: [] }
+      ],
+      departments: [
+        {
+          id: 'dept-1', name: 'ฝ่ายที่ 1', nameEn: 'Department 1', parentExecIds: ['exec-1'],
+          description: 'รายละเอียดหน้าที่ความรับผิดชอบของฝ่ายที่ 1',
+          members: [
+            { id: 'd1-m1', position: 'หัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' },
+            { id: 'd1-m2', position: 'รองหัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' }
+          ]
+        },
+        {
+          id: 'dept-2', name: 'ฝ่ายที่ 2', nameEn: 'Department 2', parentExecIds: ['exec-1'],
+          description: 'รายละเอียดหน้าที่ความรับผิดชอบของฝ่ายที่ 2',
+          members: [
+            { id: 'd2-m1', position: 'หัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' },
+            { id: 'd2-m2', position: 'รองหัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' }
+          ]
+        },
+        {
+          id: 'dept-3', name: 'ฝ่ายที่ 3', nameEn: 'Department 3', parentExecIds: ['exec-2'],
+          description: 'รายละเอียดหน้าที่ความรับผิดชอบของฝ่ายที่ 3',
+          members: [
+            { id: 'd3-m1', position: 'หัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' },
+            { id: 'd3-m2', position: 'รองหัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' }
+          ]
+        },
+        {
+          id: 'dept-4', name: 'ฝ่ายที่ 4', nameEn: 'Department 4', parentExecIds: ['exec-2'],
+          description: 'รายละเอียดหน้าที่ความรับผิดชอบของฝ่ายที่ 4',
+          members: [
+            { id: 'd4-m1', position: 'หัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' },
+            { id: 'd4-m2', position: 'รองหัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอเปิดรับสมัคร / สรรหา' }
+          ]
+        }
+      ]
+    }
+  },
+  corporate: {
+    id: 'tpl-corporate',
+    title: 'โครงสร้างบริษัท / สตาร์ทอัพ',
+    subtitle: 'CEO + 4 สายงานหลัก (Product, Tech, Marketing, Ops)',
+    badge: 'องค์กร',
+    accent: '#af52de',
+    data: {
+      title: 'โครงสร้างทีมงานองค์กร',
+      subtitle: '',
+      background: { value: 'default', image: '' },
+      president: {
+        id: 'pres-1', position: 'Chief Executive Officer', name: 'CEO', major: 'Executive', year: '', status: 'confirmed', vacantNote: 'ตำแหน่งว่าง'
+      },
+      executives: [
+        { id: 'exec-1', position: 'Head of Product', name: 'Product Lead', major: 'Product', year: '', status: 'confirmed', vacantNote: 'ตำแหน่งว่าง', children: [] },
+        { id: 'exec-2', position: 'Head of Engineering', name: 'Tech Lead', major: 'Tech', year: '', status: 'confirmed', vacantNote: 'ตำแหน่งว่าง', children: [] },
+        { id: 'exec-3', position: 'Head of Marketing', name: 'Growth Lead', major: 'Marketing', year: '', status: 'inviting', vacantNote: 'ตำแหน่งว่าง', children: [] },
+        { id: 'exec-4', position: 'Head of Operations', name: 'Ops Lead', major: 'Ops', year: '', status: 'confirmed', vacantNote: 'ตำแหน่งว่าง', children: [] }
+      ],
+      departments: [
+        { id: 'dept-1', name: 'ออกแบบ UI/UX', nameEn: 'Design', parentExecIds: ['exec-1'], description: 'ออกแบบประสบการณ์ผู้ใช้และระบบดีไซน์', members: [{ id: 'c1-m1', position: 'Lead Designer', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอสรรหา' }] },
+        { id: 'dept-2', name: 'พัฒนาซอฟต์แวร์', nameEn: 'Engineering', parentExecIds: ['exec-2'], description: 'พัฒนาเว็บ แอป และระบบหลังบ้าน', members: [{ id: 'c2-m1', position: 'Senior Dev', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอสรรหา' }] },
+        { id: 'dept-3', name: 'สื่อสารและคอนเทนต์', nameEn: 'Marketing', parentExecIds: ['exec-3'], description: 'ดูแลแบรนด์และสื่อโซเชียล', members: [{ id: 'c3-m1', position: 'Content Lead', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอสรรหา' }] },
+        { id: 'dept-4', name: 'บัญชีและบุคคล', nameEn: 'Finance & HR', parentExecIds: ['exec-4'], description: 'ดูแลงบประมาณและบุคลากร', members: [{ id: 'c4-m1', position: 'HR Manager', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอสรรหา' }] }
+      ]
+    }
+  },
+  project: {
+    id: 'tpl-project',
+    title: 'ทีมจัดงาน / โปรเจกต์',
+    subtitle: 'ประธานโครงการ + 3 ฝ่ายหลัก (วางแผน, สื่อ, ประสานงาน)',
+    badge: 'โปรเจกต์',
+    accent: '#00a896',
+    data: {
+      title: 'โครงสร้างทีมจัดโครงการ',
+      subtitle: '',
+      background: { value: 'default', image: '' },
+      president: {
+        id: 'pres-1', position: 'ประธานโครงการ', name: 'หัวหน้าโครงการ', major: '', year: '', status: 'confirmed', vacantNote: 'ตำแหน่งว่าง'
+      },
+      executives: [
+        { id: 'exec-1', position: 'รองประธานโครงการ', name: 'รองหัวหน้า', major: '', year: '', status: 'confirmed', vacantNote: 'ตำแหน่งว่าง', children: [] },
+        { id: 'exec-2', position: 'เลขานุการและเหรัญญิก', name: 'เลขาฯ', major: '', year: '', status: 'inviting', vacantNote: 'ตำแหน่งว่าง', children: [] }
+      ],
+      departments: [
+        { id: 'dept-1', name: 'ฝ่ายกิจกรรมและเนื้อหา', nameEn: 'Program', parentExecIds: ['exec-1'], description: 'ออกแบบตารางกิจกรรมและเนื้อหาในงาน', members: [{ id: 'p1-m1', position: 'หัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอสรรหา' }] },
+        { id: 'dept-2', name: 'ฝ่ายสื่อและประชาสัมพันธ์', nameEn: 'Media & PR', parentExecIds: ['exec-1'], description: 'จัดทำกราฟิก โพสต์ประชาสัมพันธ์ และภาพถ่าย', members: [{ id: 'p2-m1', position: 'หัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอสรรหา' }] },
+        { id: 'dept-3', name: 'ฝ่ายสถานที่และสวัสดิการ', nameEn: 'Logistics', parentExecIds: ['exec-2'], description: 'ดูแลสถานที่ อาหาร อุปกรณ์ และการลงทะเบียน', members: [{ id: 'p3-m1', position: 'หัวหน้าฝ่าย', name: '', major: '', year: '', status: 'vacant', vacantNote: 'รอสรรหา' }] }
+      ]
+    }
+  }
+};
+
 window.DEFAULT_CHART_DATA = {
   title: 'แผนผังโครงสร้างทีมสมัครรับเลือกตั้ง สโมสรนักศึกษา',
   subtitle: 'อัปเดตสถานการณ์จัดตั้งทีม (กรอบสีเขียว: กำลังทาบทาม)',

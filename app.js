@@ -10,9 +10,12 @@
   };
   const isExportMode = new URLSearchParams(window.location.search).get('export') === '1';
 
-  let workspaceData = null; // { version: 2, activePlanId, plans: [{ id, name, data }] }
+  let workspaceData = null; // { version: 2, activePlanId, plans: [{ id, name, updatedAt, data }] }
   let chartData = null;
   let planModalMode = 'rename'; // 'rename' | 'duplicate' | 'new-default'
+  let activeHomeTab = 'recents'; // 'recents' | 'all' | 'templates'
+  let homeSearchQuery = '';
+  let selectedNewTemplate = 'blank';
   let activeFilter = null; // 'confirmed' | 'inviting' | 'deciding' | 'vacant' | null
   let activeAffFilter = 'all'; // 'all' | 'smo' | 'comsan' | 'independent' | 'none'
   let activeMajorFilter = 'all'; // 'all' | 'AI' | 'CS' | 'GIS' | 'CY' | 'IT'
@@ -88,6 +91,16 @@
   const planForm = document.getElementById('plan-form');
   const planModalTitle = document.getElementById('plan-modal-title');
   const inputPlanName = document.getElementById('input-plan-name');
+
+  // Home / Start Screen refs
+  const homeScreen = document.getElementById('home-screen');
+  const homeDocGrid = document.getElementById('home-doc-grid');
+  const homeSearchInput = document.getElementById('home-search-input');
+  const btnBackHome = document.getElementById('btn-back-home');
+  const newChartModal = document.getElementById('new-chart-modal');
+  const newChartForm = document.getElementById('new-chart-form');
+  const inputNewChartName = document.getElementById('input-new-chart-name');
+
   const btnBgPicker = document.getElementById('btn-bg-picker');
   const bgMenu = document.getElementById('bg-menu');
   const bgSwatchDot = document.getElementById('bg-swatch-dot');
@@ -516,8 +529,12 @@
   }
 
   function normalizeWorkspace(raw) {
+    const nowIso = new Date().toISOString();
     if (raw && raw.version === 2 && Array.isArray(raw.plans) && raw.plans.length > 0) {
-      raw.plans.forEach((p) => { p.data = ensureChartMeta(p.data); });
+      raw.plans.forEach((p) => {
+        p.data = ensureChartMeta(p.data);
+        if (!p.updatedAt) p.updatedAt = nowIso;
+      });
       const exists = raw.plans.some((p) => p.id === raw.activePlanId);
       if (!exists) raw.activePlanId = raw.plans[0].id;
       return raw;
@@ -530,9 +547,256 @@
       version: 2,
       activePlanId: planId,
       plans: [
-        { id: planId, name: 'แผนหลัก (Plan A)', data: initialChart }
+        { id: planId, name: 'แผนหลัก (Plan A)', updatedAt: nowIso, data: initialChart }
       ]
     };
+  }
+
+  function getTemplateDataByKey(key) {
+    if (key === 'smo') return ensureChartMeta(deepClone(window.DEFAULT_CHART_DATA));
+    const templates = window.CHART_TEMPLATES || {};
+    if (templates[key] && templates[key].data) {
+      return ensureChartMeta(deepClone(templates[key].data));
+    }
+    return ensureChartMeta(deepClone(window.DEFAULT_CHART_DATA));
+  }
+
+  function countPlanStats(data) {
+    let total = 0;
+    let confirmed = 0;
+    const visit = (m) => {
+      if (!m) return;
+      total++;
+      if ((m.status || 'confirmed') === 'confirmed') confirmed++;
+    };
+    visit(data.president);
+    (data.executives || []).forEach((ex) => {
+      visit(ex);
+      (ex.children || []).forEach(visit);
+    });
+    (data.departments || []).forEach((d) => (d.members || []).forEach(visit));
+    return { total, confirmed, depts: (data.departments || []).length, execs: (data.executives || []).length };
+  }
+
+  function buildMiniOrgThumbSvg(data) {
+    const execCount = Math.min(Math.max((data.executives || []).length, 1), 5);
+    const deptCount = Math.min(Math.max((data.departments || []).length, 1), 6);
+    const bgVal = data.background && data.background.value && data.background.value !== 'default' ? data.background.value : '#f5f5f7';
+    const isLight = bgVal === '#f5f5f7' || isLightColor(bgVal);
+    const lineCol = isLight ? '#94a3b8' : 'rgba(255,255,255,0.45)';
+    const cardFill = '#ffffff';
+    const execNodes = [];
+    const execSpacing = 120 / (execCount + 1);
+    for (let i = 0; i < execCount; i++) {
+      const cx = 10 + execSpacing * (i + 1);
+      const col = CORPORATE_PALETTE[i % CORPORATE_PALETTE.length];
+      execNodes.push(`<line x1="${cx}" y1="31" x2="${cx}" y2="39" stroke="${lineCol}" stroke-width="1.2" />`);
+      execNodes.push(`<rect x="${cx - 10}" y="39" width="20" height="12" rx="3" fill="${cardFill}" stroke="rgba(0,0,0,0.08)" stroke-width="0.8" />`);
+      execNodes.push(`<circle cx="${cx}" cy="39" r="2.2" fill="${col}" />`);
+    }
+    const firstExX = 10 + execSpacing;
+    const lastExX = 10 + execSpacing * execCount;
+
+    const deptNodes = [];
+    const deptSpacing = 128 / (deptCount + 1);
+    for (let j = 0; j < deptCount; j++) {
+      const cx = 6 + deptSpacing * (j + 1);
+      const col = CORPORATE_PALETTE[j % CORPORATE_PALETTE.length];
+      deptNodes.push(`<line x1="${cx}" y1="62" x2="${cx}" y2="68" stroke="${lineCol}" stroke-width="1" />`);
+      deptNodes.push(`<rect x="${cx - 8}" y="68" width="16" height="9" rx="2.5" fill="${cardFill}" stroke="${col}" stroke-width="1" />`);
+      deptNodes.push(`<rect x="${cx - 8}" y="81" width="16" height="10" rx="2.5" fill="${cardFill}" stroke="rgba(0,0,0,0.08)" stroke-width="0.7" />`);
+    }
+    const firstDeptX = 6 + deptSpacing;
+    const lastDeptX = 6 + deptSpacing * deptCount;
+
+    return `
+      <svg viewBox="0 0 140 102" width="100%" height="100%" style="background:${bgVal};border-radius:10px;">
+        <rect x="54" y="9" width="32" height="13" rx="3.5" fill="${cardFill}" stroke="rgba(0,0,0,0.1)" stroke-width="0.8" />
+        <rect x="59" y="9" width="22" height="2" rx="1" fill="#1d1d1f" />
+        <line x1="70" y1="22" x2="70" y2="31" stroke="${lineCol}" stroke-width="1.2" />
+        <line x1="${firstExX}" y1="31" x2="${lastExX}" y2="31" stroke="${lineCol}" stroke-width="1.2" />
+        ${execNodes.join('')}
+        <line x1="70" y1="51" x2="70" y2="62" stroke="${lineCol}" stroke-width="1.2" />
+        <line x1="${firstDeptX}" y1="62" x2="${lastDeptX}" y2="62" stroke="${lineCol}" stroke-width="1.2" />
+        ${deptNodes.join('')}
+      </svg>
+    `;
+  }
+
+  function formatShortDate(iso) {
+    if (!iso) return 'วันนี้';
+    try {
+      const d = new Date(iso);
+      return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    } catch (_) {
+      return 'ล่าสุด';
+    }
+  }
+
+  function openEditorForPlan(planId) {
+    if (planId && workspaceData) {
+      workspaceData.activePlanId = planId;
+      const p = getActivePlan();
+      if (p) p.updatedAt = new Date().toISOString();
+      syncActiveChartRef();
+      persistData(true);
+    }
+    if (homeScreen) {
+      homeScreen.classList.add('hidden');
+    }
+    renderChart(true);
+    fitToViewport();
+    drawConnectors();
+  }
+
+  function showHomeScreen() {
+    if (!homeScreen || isExportMode) return;
+    if (isLinkMode) setLinkMode(false);
+    hideHoverPhoto();
+    hideDeptHover();
+    renderHomeGrid();
+    homeScreen.classList.remove('hidden');
+  }
+
+  function renderHomeGrid() {
+    if (!homeDocGrid || !workspaceData) return;
+    homeDocGrid.innerHTML = '';
+    const q = homeSearchQuery.trim().toLowerCase();
+
+    if (activeHomeTab === 'templates') {
+      const templateList = [
+        { key: 'blank', ...window.CHART_TEMPLATES.blank },
+        { key: 'corporate', ...window.CHART_TEMPLATES.corporate },
+        { key: 'project', ...window.CHART_TEMPLATES.project },
+        {
+          key: 'smo',
+          title: 'โครงสร้างสโมสรนักศึกษา',
+          subtitle: 'นายกฯ + 5 ผู้บริหาร + 12 ฝ่ายครบชุด',
+          badge: 'เทมเพลต',
+          accent: '#ff9500',
+          data: window.DEFAULT_CHART_DATA
+        }
+      ].filter((t) => !q || t.title.toLowerCase().includes(q) || t.subtitle.toLowerCase().includes(q));
+
+      templateList.forEach((tpl) => {
+        const card = document.createElement('div');
+        card.className = 'doc-card';
+        card.innerHTML = `
+          <div class="doc-thumb">
+            ${buildMiniOrgThumbSvg(tpl.data)}
+            <span class="doc-thumb-badge" style="background:${tpl.accent}">${tpl.badge}</span>
+          </div>
+          <div class="doc-info">
+            <div class="doc-title"></div>
+            <div class="doc-meta"></div>
+          </div>
+        `;
+        card.querySelector('.doc-title').textContent = tpl.title;
+        card.querySelector('.doc-meta').textContent = tpl.subtitle;
+        card.addEventListener('click', () => {
+          openNewChartModal(tpl.key, tpl.title);
+        });
+        homeDocGrid.appendChild(card);
+      });
+      return;
+    }
+
+    let plans = [...workspaceData.plans];
+    if (activeHomeTab === 'recents') {
+      plans.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+    }
+    if (q) {
+      plans = plans.filter((p) => (p.name || '').toLowerCase().includes(q));
+    }
+
+    if (plans.length === 0) {
+      homeDocGrid.innerHTML = '<div class="empty-state-msg" style="grid-column:1/-1;">ไม่พบผังที่ตรงกับคำค้นหา</div>';
+      return;
+    }
+
+    plans.forEach((plan) => {
+      const stats = countPlanStats(plan.data);
+      const isActive = plan.id === workspaceData.activePlanId;
+      const card = document.createElement('div');
+      card.className = `doc-card${isActive ? ' active-doc' : ''}`;
+      card.dataset.planId = plan.id;
+      card.innerHTML = `
+        <div class="doc-thumb">
+          ${buildMiniOrgThumbSvg(plan.data)}
+          ${isActive ? '<span class="doc-thumb-badge">ล่าสุด</span>' : ''}
+          <div class="doc-thumb-actions">
+            <button type="button" class="doc-mini-btn dup-btn" title="ทำสำเนา">⧉</button>
+            <button type="button" class="doc-mini-btn danger del-btn" title="ลบผังนี้">×</button>
+          </div>
+        </div>
+        <div class="doc-info">
+          <div class="doc-title"></div>
+          <div class="doc-meta"></div>
+        </div>
+      `;
+      card.querySelector('.doc-title').textContent = plan.name;
+      card.querySelector('.doc-meta').textContent = `${stats.depts} ฝ่าย • ${stats.total} ตำแหน่ง • ${formatShortDate(plan.updatedAt)}`;
+
+      card.querySelector('.dup-btn').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const newId = uid('plan');
+        workspaceData.plans.push({
+          id: newId,
+          name: `${plan.name} (สำเนา)`,
+          updatedAt: new Date().toISOString(),
+          data: ensureChartMeta(deepClone(plan.data))
+        });
+        await persistData(true);
+        renderPlanSwitcher();
+        renderHomeGrid();
+        showToast(`ทำสำเนา "${plan.name}" แล้ว`);
+      });
+
+      card.querySelector('.del-btn').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (workspaceData.plans.length <= 1) {
+          showToast('ต้องมีอย่างน้อย 1 ผัง ไม่สามารถลบผังสุดท้ายได้');
+          return;
+        }
+        const ok = window.confirm(`ต้องการลบผัง "${plan.name}" ใช่หรือไม่?`);
+        if (!ok) return;
+        workspaceData.plans = workspaceData.plans.filter((p) => p.id !== plan.id);
+        if (workspaceData.activePlanId === plan.id) {
+          workspaceData.activePlanId = workspaceData.plans[0].id;
+          syncActiveChartRef();
+        }
+        await persistData(true);
+        renderPlanSwitcher();
+        renderHomeGrid();
+        showToast(`ลบผัง "${plan.name}" แล้ว`);
+      });
+
+      card.addEventListener('click', () => openEditorForPlan(plan.id));
+      homeDocGrid.appendChild(card);
+    });
+  }
+
+  function setNewChartTemplate(key) {
+    selectedNewTemplate = key || 'blank';
+    document.querySelectorAll('#template-pick-grid .tpl-pick-card').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.tpl === selectedNewTemplate);
+    });
+  }
+
+  function openNewChartModal(defaultTpl = 'blank', suggestedName = '') {
+    if (!newChartModal) return;
+    setNewChartTemplate(defaultTpl);
+    const num = (workspaceData ? workspaceData.plans.length : 0) + 1;
+    inputNewChartName.value = suggestedName || `ผังโครงสร้าง ${num}`;
+    newChartModal.classList.remove('hidden');
+    setTimeout(() => {
+      inputNewChartName.focus();
+      inputNewChartName.select();
+    }, 40);
+  }
+
+  function closeNewChartModal() {
+    if (newChartModal) newChartModal.classList.add('hidden');
   }
 
   function getActivePlan() {
@@ -628,6 +892,8 @@
 
   async function persistData(silent = false) {
     if (isExportMode || !workspaceData) return;
+    const active = getActivePlan();
+    if (active) active.updatedAt = new Date().toISOString();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(workspaceData));
     } catch (_) {}
@@ -2280,6 +2546,76 @@
       }
     });
 
+    // Home / Launch Screen controls
+    if (btnBackHome) {
+      btnBackHome.addEventListener('click', showHomeScreen);
+    }
+    const btnHomeNew = document.getElementById('btn-home-new');
+    if (btnHomeNew) {
+      btnHomeNew.addEventListener('click', () => openNewChartModal('blank'));
+    }
+    const btnHomeImport = document.getElementById('btn-home-import');
+    if (btnHomeImport) {
+      btnHomeImport.addEventListener('click', () => {
+        document.getElementById('btn-import-json').click();
+      });
+    }
+    const btnHomeContinue = document.getElementById('btn-home-continue');
+    if (btnHomeContinue) {
+      btnHomeContinue.addEventListener('click', () => openEditorForPlan(workspaceData.activePlanId));
+    }
+    const btnHomeExportAll = document.getElementById('btn-home-export-all');
+    if (btnHomeExportAll) {
+      btnHomeExportAll.addEventListener('click', () => {
+        document.getElementById('btn-export-json').click();
+      });
+    }
+
+    document.querySelectorAll('#home-tabs .home-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        activeHomeTab = tab.dataset.tab || 'recents';
+        document.querySelectorAll('#home-tabs .home-tab').forEach((t) => {
+          t.classList.toggle('active', t.dataset.tab === activeHomeTab);
+        });
+        renderHomeGrid();
+      });
+    });
+
+    if (homeSearchInput) {
+      homeSearchInput.addEventListener('input', () => {
+        homeSearchQuery = homeSearchInput.value || '';
+        renderHomeGrid();
+      });
+    }
+
+    // New Chart Modal events
+    document.querySelectorAll('#template-pick-grid .tpl-pick-card').forEach((card) => {
+      card.addEventListener('click', () => setNewChartTemplate(card.dataset.tpl));
+    });
+    if (newChartForm) {
+      newChartForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = inputNewChartName.value.trim();
+        if (!name || !workspaceData) return;
+        const newId = uid('plan');
+        workspaceData.plans.push({
+          id: newId,
+          name,
+          updatedAt: new Date().toISOString(),
+          data: getTemplateDataByKey(selectedNewTemplate)
+        });
+        closeNewChartModal();
+        openEditorForPlan(newId);
+        await persistData(true);
+        showToast(`สร้างผัง "${name}" เรียบร้อยแล้ว`);
+      });
+      document.getElementById('new-chart-close').addEventListener('click', closeNewChartModal);
+      document.getElementById('btn-cancel-new-chart').addEventListener('click', closeNewChartModal);
+      newChartModal.addEventListener('click', (e) => {
+        if (e.target === newChartModal) closeNewChartModal();
+      });
+    }
+
     // Plan Switcher dropdown & Multi-Plan actions
     if (btnPlanSwitcher && planMenu) {
       btnPlanSwitcher.addEventListener('click', (e) => {
@@ -2409,18 +2745,20 @@
       if (parsed && parsed.version === 2 && Array.isArray(parsed.plans) && parsed.plans.length > 0) {
         workspaceData = normalizeWorkspace(parsed);
         syncActiveChartRef();
-        renderChart();
-        fitToViewport();
+        openEditorForPlan(workspaceData.activePlanId);
         await persistData(true);
-        showToast(`นำเข้าข้อมูลครบ ${workspaceData.plans.length} แพลนเรียบร้อยแล้ว`);
+        showToast(`นำเข้าข้อมูลครบ ${workspaceData.plans.length} ผังเรียบร้อยแล้ว`);
       } else if (parsed && parsed.president) {
-        const active = getActivePlan();
-        if (active) active.data = ensureChartMeta(parsed);
-        syncActiveChartRef();
-        renderChart();
-        fitToViewport();
+        const newId = uid('plan');
+        workspaceData.plans.push({
+          id: newId,
+          name: parsed.title || `ผังที่นำเข้า ${workspaceData.plans.length + 1}`,
+          updatedAt: new Date().toISOString(),
+          data: ensureChartMeta(parsed)
+        });
+        openEditorForPlan(newId);
         await persistData(true);
-        showToast('นำเข้าข้อมูลลงในแพลนปัจจุบันเรียบร้อยแล้ว');
+        showToast('นำเข้าข้อมูลเป็นผังใหม่เรียบร้อยแล้ว');
       } else {
         showToast('ไฟล์ JSON ไม่ถูกต้อง');
       }
@@ -2699,6 +3037,7 @@
         closeManageLinksModal();
         closeCropModal();
         closePlanModal();
+        closeNewChartModal();
         moreMenu.classList.add('hidden');
         if (bgMenu) bgMenu.classList.add('hidden');
         if (planMenu) planMenu.classList.add('hidden');
@@ -2758,6 +3097,8 @@
     renderChart(true);
     fitToViewport();
     drawConnectors();
+    // Show Apple Preview-inspired Start Screen on launch
+    renderHomeGrid();
   }
 
   init();

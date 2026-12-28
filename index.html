@@ -5,16 +5,112 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>แผนผังโครงสร้างทีมสมัครรับเลือกตั้ง สโมสรนักศึกษา</title>
+  <title>OrgChart — สร้างและจัดการผังโครงสร้าง</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- ===================== APPLE LAUNCH / HOME SCREEN (iPadOS 26 Preview Style) ===================== -->
+  <section id="home-screen" class="home-screen">
+    <!-- Top Hero Stage with Layered Decorative Cards -->
+    <div class="home-hero-stage">
+      <div class="home-bg-card left-card" aria-hidden="true">
+        <div class="deco-bar blue"></div>
+        <div class="deco-line w70"></div>
+        <div class="deco-line w50"></div>
+        <div class="deco-mini-tree">
+          <div class="deco-node"></div>
+          <div class="deco-row">
+            <div class="deco-node sm"></div>
+            <div class="deco-node sm"></div>
+            <div class="deco-node sm"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-bg-card right-card" aria-hidden="true">
+        <div class="deco-bar purple"></div>
+        <div class="deco-line w60"></div>
+        <div class="deco-grid">
+          <div class="deco-chip"></div>
+          <div class="deco-chip"></div>
+          <div class="deco-chip"></div>
+          <div class="deco-chip"></div>
+        </div>
+      </div>
+
+      <!-- Center Elevated White Hero Card (Apple Preview Style) -->
+      <div class="home-hero-card">
+        <h1 class="home-app-title">OrgChart</h1>
+        <p class="home-app-tagline">สร้างและจัดระเบียบผังโครงสร้างองค์กร ทีมงาน และโครงการ</p>
+        <div class="home-hero-actions">
+          <button type="button" id="btn-home-new" class="home-action-pill primary">สร้างผังใหม่</button>
+          <button type="button" id="btn-home-import" class="home-action-pill">นำเข้าไฟล์ JSON</button>
+        </div>
+
+        <!-- Tactile Liquid Glass Emblem (echoing Apple Preview's glass loupe) -->
+        <div class="home-glass-orb" aria-hidden="true">
+          <div class="home-glass-orb-inner">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <rect x="17" y="7" width="14" height="9" rx="3.5" fill="#1d1d1f" fill-opacity="0.82"/>
+              <path d="M24 16v7M11 23h26M11 23v6M24 23v6M37 23v6" stroke="#007aff" stroke-width="2.4" stroke-linecap="round"/>
+              <rect x="5" y="29" width="12" height="9" rx="3" fill="#007aff"/>
+              <rect x="18" y="29" width="12" height="9" rx="3" fill="#00a896"/>
+              <rect x="31" y="29" width="12" height="9" rx="3" fill="#af52de"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Frosted Liquid Glass Document Browser Sheet -->
+    <div class="home-browser-sheet">
+      <div class="home-browser-bar">
+        <div class="home-browser-left">
+          <button type="button" id="btn-home-continue" class="home-pill-icon-btn" title="เปิดผังล่าสุดต่อทันที">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Apple Segmented Tabs: Recents | All Charts | Templates -->
+        <div class="home-tabs" id="home-tabs">
+          <button type="button" class="home-tab active" data-tab="recents">ล่าสุด</button>
+          <button type="button" class="home-tab" data-tab="all">ผังทั้งหมด</button>
+          <button type="button" class="home-tab" data-tab="templates">เทมเพลต</button>
+        </div>
+
+        <div class="home-browser-right">
+          <div class="home-search-box" id="home-search-box">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M21 21l-4.35-4.35"></path>
+            </svg>
+            <input id="home-search-input" type="text" placeholder="ค้นหาผัง..." autocomplete="off" />
+          </div>
+          <button type="button" id="btn-home-export-all" class="home-pill-icon-btn" title="สำรองข้อมูลทุกผังเป็น JSON">⋯</button>
+        </div>
+      </div>
+
+      <!-- Document Thumbnail Grid -->
+      <div id="home-doc-grid" class="home-doc-grid"></div>
+    </div>
+  </section>
+
+  <!-- ===================== EDITOR WORKSPACE ===================== -->
   <!-- Top Application Toolbar (hidden in PNG export mode) -->
   <header id="app-toolbar" class="toolbar">
     <div class="toolbar-left">
+      <button type="button" id="btn-back-home" class="home-back-btn" title="กลับไปหน้าเริ่มต้น (เลือกผัง / เทมเพลต)">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+        <span>หน้าหลัก</span>
+      </button>
       <div class="app-brand">
         <span class="brand-dot"></span>
-        <span class="brand-title">SMO Chart</span>
+        <span class="brand-title">OrgChart</span>
       </div>
       <!-- Multi-Plan Switcher -->
       <div class="dropdown-wrap plan-switcher-wrap">
@@ -755,6 +851,57 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- New Chart Template Picker Modal (from Start Screen) -->
+  <div id="new-chart-modal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <h2>สร้างผังโครงสร้างใหม่</h2>
+          <p class="modal-sub">ตั้งชื่อผังและเลือกรูปแบบเริ่มต้นที่ต้องการ</p>
+        </div>
+        <button class="modal-close" id="new-chart-close" aria-label="ปิด">×</button>
+      </div>
+      <form id="new-chart-form" class="modal-body">
+        <div class="form-group">
+          <label for="input-new-chart-name">ชื่อผัง / ชื่อเอกสาร</label>
+          <input id="input-new-chart-name" type="text" required placeholder="เช่น ผังทีมงานใหม่, แผนสำรอง B" />
+        </div>
+        <div class="form-group">
+          <label>เลือกโครงสร้างเริ่มต้น</label>
+          <div class="template-pick-grid" id="template-pick-grid">
+            <button type="button" class="tpl-pick-card selected" data-tpl="blank">
+              <span class="tpl-dot" style="background:#007aff"></span>
+              <strong>ผังองค์กรเปล่า</strong>
+              <span>โครงสร้างเป็นกลาง 4 ฝ่าย เริ่มปรับแต่งได้อิสระ</span>
+            </button>
+            <button type="button" class="tpl-pick-card" data-tpl="corporate">
+              <span class="tpl-dot" style="background:#af52de"></span>
+              <strong>บริษัท / สตาร์ทอัพ</strong>
+              <span>CEO + 4 สายงานหลัก (Product, Tech, Mkt, Ops)</span>
+            </button>
+            <button type="button" class="tpl-pick-card" data-tpl="project">
+              <span class="tpl-dot" style="background:#00a896"></span>
+              <strong>ทีมจัดงาน / โปรเจกต์</strong>
+              <span>ประธานโครงการ + 3 ฝ่ายหลัก</span>
+            </button>
+            <button type="button" class="tpl-pick-card" data-tpl="smo">
+              <span class="tpl-dot" style="background:#ff9500"></span>
+              <strong>โครงสร้างสโมสรนักศึกษา</strong>
+              <span>นายกฯ + 5 ผู้บริหาร + 12 ฝ่ายครบชุด</span>
+            </button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <div></div>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-cancel-new-chart" class="btn-ghost">ยกเลิก</button>
+            <button type="submit" class="btn-primary">สร้างและเปิดใช้งาน</button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 

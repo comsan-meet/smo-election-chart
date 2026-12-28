@@ -33,7 +33,7 @@ function createWindow() {
     minHeight: 680,
     show: false,
     backgroundColor: '#f5f5f7',
-    title: 'แผนผังโครงสร้างทีมสมัครรับเลือกตั้ง สโมสรนักศึกษา',
+    title: 'OrgChart — สร้างและจัดการผังโครงสร้าง',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
